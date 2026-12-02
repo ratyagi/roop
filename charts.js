@@ -5,7 +5,7 @@
   'use strict';
   var DAY = 86400000;
   var registry = {};
-  var TH = { a: '#ff2d55', b: '#a3f408', c: '#2de3f0', o: '#ff9f0a', grid: '#2c2c2e', mute: '#8e8e93', line2: '#48484a', bg: '#000' };
+  var TH = { a: '#EEF2F9', b: '#7AA2FF', c: '#A9B6CC', o: '#FFB84D', grid: 'rgba(255,255,255,.09)', mute: '#8393AD', line2: '#22334F', bg: '#111B2E', fg: '#EEF2F9' };
   function setTheme(t) { for (var k in t) TH[k] = t[k]; }
 
   function dateShort(n) { return new Date(n * DAY).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); }
@@ -49,7 +49,7 @@
     var T = niceTicks(lo - pad, hi + pad, Math.max(3, Math.min(6, Math.round(ph / 48))));
     var x = function (n) { return padL + (n - o.n0) / Math.max(1, o.n1 - o.n0) * pw; };
     var y = function (v) { return padT + (1 - (v - T.min) / (T.max - T.min)) * ph; };
-    var s = ['<svg class="chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + (o.label || 'Weight chart') + '" data-chart="' + o.id + '">'];
+    var s = ['<svg class="chart" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0" aria-label="' + (o.label || 'Weight chart') + '. Use left and right arrow keys to read each day." data-chart="' + o.id + '">'];
     s.push('<defs><linearGradient id="ar-' + o.id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+TH.a+'" stop-opacity=".28"/><stop offset="1" stop-color="'+TH.a+'" stop-opacity="0"/></linearGradient></defs>');
     T.ticks.forEach(function (t) {
       s.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + f1(y(t)) + '" y2="' + f1(y(t)) + '" stroke="'+TH.grid+'"/>');
@@ -63,29 +63,33 @@
       }
     });
     if (o.band && o.band.hi.length > 1) {
-      s.push('<polygon points="' + pts(o.band.hi, x, y).concat(pts(o.band.lo.slice().reverse(), x, y)).join(' ') + '" fill="#fff" fill-opacity=".07"/>');
+      s.push('<polygon points="' + pts(o.band.hi, x, y).concat(pts(o.band.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.fg+'" fill-opacity=".07"/>');
     }
     if (o.fc) {
-      s.push('<polygon points="' + pts(o.fc.hi, x, y).concat(pts(o.fc.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.b+'" fill-opacity=".12"/>');
+      s.push('<polygon points="' + pts(o.fc.hi, x, y).concat(pts(o.fc.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.b+'" fill-opacity=".18"/>');
     }
     if (o.today != null && o.today > o.n0 && o.today <= o.n1) {
-      s.push('<line x1="' + f1(x(o.today)) + '" x2="' + f1(x(o.today)) + '" y1="' + padT + '" y2="' + (padT + ph) + '" stroke="#fff" stroke-opacity=".35" stroke-dasharray="2 4"/>');
-      s.push('<text x="' + f1(x(o.today) + 4) + '" y="' + (padT + 11) + '" style="fill:#fff;fill-opacity:.7">Today</text>');
+      s.push('<line x1="' + f1(x(o.today)) + '" x2="' + f1(x(o.today)) + '" y1="' + padT + '" y2="' + (padT + ph) + '" stroke="'+TH.mute+'" stroke-dasharray="2 4"/>');
+      s.push('<text x="' + f1(x(o.today) + 4) + '" y="' + (padT + 11) + '" style="fill:'+TH.mute+'">Today</text>');
     }
     if (o.goal != null && y(o.goal) >= padT && y(o.goal) <= padT + ph) {
-      s.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + f1(y(o.goal)) + '" y2="' + f1(y(o.goal)) + '" stroke="#fff" stroke-opacity=".5" stroke-dasharray="4 4"/>');
-      s.push('<text x="' + (padL + 2) + '" y="' + f1(y(o.goal) - 5) + '" style="fill:#fff;fill-opacity:.75">Goal</text>');
+      s.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + f1(y(o.goal)) + '" y2="' + f1(y(o.goal)) + '" stroke="'+TH.fg+'" stroke-width="1.5" stroke-dasharray="6 4"/>');
+      s.push('<text x="' + (padL + 2) + '" y="' + f1(y(o.goal) - 6) + '" style="fill:'+TH.fg+';font-weight:700">' + (o.goalLabel || 'Goal') + '</text>');
+      if (o.goalWin && o.goalWin.n1 > o.n0 && o.goalWin.n0 < o.n1) {
+        var gx0 = x(Math.max(o.n0, o.goalWin.n0)), gx1 = x(Math.min(o.n1, o.goalWin.n1));
+        s.push('<line x1="' + f1(gx0) + '" x2="' + f1(Math.max(gx1, gx0 + 2)) + '" y1="' + f1(y(o.goal)) + '" y2="' + f1(y(o.goal)) + '" stroke="'+TH.b+'" stroke-width="6" stroke-linecap="round"/>');
+        if (o.goalWin.mid != null && o.goalWin.mid >= o.n0 && o.goalWin.mid <= o.n1) s.push('<rect x="' + f1(x(o.goalWin.mid) - 1.25) + '" y="' + f1(y(o.goal) - 9) + '" width="2.5" height="18" rx="1" fill="'+TH.fg+'"/>');
+      }
     }
     if (o.trend.length > 1) {
       var tp = pts(o.trend, x, y), a = o.trend[0], z = o.trend[o.trend.length - 1];
-      s.push('<polygon points="' + tp.join(' ') + ' ' + f1(x(z.n)) + ',' + (padT + ph) + ' ' + f1(x(a.n)) + ',' + (padT + ph) + '" fill="url(#ar-' + o.id + ')"/>');
-      s.push('<polyline points="' + tp.join(' ') + '" fill="none" stroke="'+TH.a+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>');
+      s.push('<polyline points="' + tp.join(' ') + '" fill="none" stroke="'+TH.a+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>');
     }
     if (o.fc) {
-      if (o.fc.straight) s.push('<polyline points="' + pts(o.fc.straight, x, y).join(' ') + '" fill="none" stroke="'+TH.c+'" stroke-width="2.6" stroke-dasharray="1 6" stroke-linecap="round"/>');
-      s.push('<polyline points="' + pts(o.fc.mid, x, y).join(' ') + '" fill="none" stroke="'+TH.b+'" stroke-width="2.4" stroke-dasharray="9 5"/>');
+      if (o.fc.straight) s.push('<polyline points="' + pts(o.fc.straight, x, y).join(' ') + '" fill="none" stroke="'+TH.c+'" stroke-width="1.6" stroke-dasharray="6 5"/>');
+      s.push('<polyline points="' + pts(o.fc.mid, x, y).join(' ') + '" fill="none" stroke="'+TH.b+'" stroke-width="2.2" stroke-dasharray="1 5" stroke-linecap="round"/>');
       var em = o.fc.mid[o.fc.mid.length - 1], es = o.fc.straight && o.fc.straight[o.fc.straight.length - 1];
-      if (em && o.fc.mid.length > 8) {
+      if (em && o.fc.mid.length > 8 && !o.goalWin) {
         var ym = y(em.v), ys = es ? y(es.v) : null, ex = f1(x(em.n) - 4);
         if (ys !== null && Math.abs(ym - ys) >= 16) {
           var mUp = ym < ys;
@@ -98,15 +102,15 @@
       var cx = f1(x(p.n)), cy = f1(y(p.v));
       if (p.est) s.push('<circle cx="' + cx + '" cy="' + cy + '" r="2.4" fill="none" stroke="'+TH.mute+'"/>');
       else if (p.out) s.push('<circle cx="' + cx + '" cy="' + cy + '" r="3.6" fill="'+TH.o+'" stroke="'+TH.bg+'" stroke-width="1"/>');
-      else s.push('<circle cx="' + cx + '" cy="' + cy + '" r="2.7" fill="#fff" fill-opacity=".65"/>');
+      else s.push('<circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="'+TH.mute+'"/>');
     });
     if (o.trend.length) {
       var lp = o.trend[o.trend.length - 1];
-      s.push('<circle cx="' + f1(x(lp.n)) + '" cy="' + f1(y(lp.v)) + '" r="5" fill="'+TH.a+'" stroke="#fff" stroke-width="2"/>');
+      s.push('<circle cx="' + f1(x(lp.n)) + '" cy="' + f1(y(lp.v)) + '" r="6" fill="'+TH.b+'" stroke="'+TH.bg+'" stroke-width="2.5"/>');
     }
-    s.push('<line id="hl-' + o.id + '" y1="' + padT + '" y2="' + (padT + ph) + '" stroke="#fff" stroke-opacity=".5" visibility="hidden"/>');
+    s.push('<line id="hl-' + o.id + '" y1="' + padT + '" y2="' + (padT + ph) + '" stroke="'+TH.fg+'" stroke-width="1.5" visibility="hidden"/>');
     s.push('<rect x="' + padL + '" y="' + padT + '" width="' + pw + '" height="' + ph + '" fill="transparent" style="cursor:crosshair"/></svg>');
-    registry[o.id] = { n0: o.n0, n1: o.n1, padL: padL, pw: pw, W: W, readout: o.readout };
+    registry[o.id] = { n0: o.n0, n1: o.n1, padL: padL, pw: pw, W: W, readout: o.readout, today: o.lastN != null ? o.lastN : null };
     return s.join('');
   }
 
@@ -126,8 +130,8 @@
     var up = o.pts.map(function (p) { return f1(x(p.n)) + ',' + f1(y(p.hi)); }), dn = o.pts.slice().reverse().map(function (p) { return f1(x(p.n)) + ',' + f1(y(p.lo)); });
     s.push('<polygon points="' + up.concat(dn).join(' ') + '" fill="'+TH.c+'" fill-opacity=".16"/>');
     if (o.target != null) {
-      s.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + f1(y(o.target)) + '" y2="' + f1(y(o.target)) + '" stroke="#fff" stroke-opacity=".5" stroke-dasharray="4 4"/>');
-      s.push('<text x="' + (padL + 2) + '" y="' + f1(y(o.target) - 5) + '" style="fill:#fff;fill-opacity:.75">Target pace</text>');
+      s.push('<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + f1(y(o.target)) + '" y2="' + f1(y(o.target)) + '" stroke="'+TH.fg+'" stroke-width="1.5" stroke-dasharray="6 4"/>');
+      s.push('<text x="' + (padL + 2) + '" y="' + f1(y(o.target) - 5) + '" style="fill:'+TH.fg+';font-weight:700">Target pace</text>');
     }
     s.push('<polyline points="' + o.pts.map(function (p) { return f1(x(p.n)) + ',' + f1(y(p.v)); }).join(' ') + '" fill="none" stroke="'+TH.c+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>');
     var lp = o.pts[o.pts.length - 1];
@@ -182,15 +186,28 @@
     root.querySelectorAll('svg[data-chart]').forEach(function (svg) {
       var id = svg.getAttribute('data-chart'), m = registry[id]; if (!m) return;
       var line = svg.querySelector('#hl-' + id), card = svg.closest('.card') || document, ro = card.querySelector('#ro-' + id);
-      function move(ev) {
-        var r = svg.getBoundingClientRect(), vx = (ev.clientX - r.left) / r.width * m.W;
-        var n = Math.max(m.n0, Math.min(m.n1, Math.round(m.n0 + (vx - m.padL) / m.pw * (m.n1 - m.n0))));
+      var cur = null;
+      function show(n) {
+        cur = n;
         var xx = m.padL + (n - m.n0) / Math.max(1, m.n1 - m.n0) * m.pw;
         line.setAttribute('x1', xx); line.setAttribute('x2', xx); line.setAttribute('visibility', 'visible');
         if (ro && m.readout) ro.innerHTML = m.readout(n);
       }
-      function leave() { line.setAttribute('visibility', 'hidden'); if (ro && m.readout) ro.innerHTML = m.readout(null); }
+      function move(ev) {
+        var r = svg.getBoundingClientRect(), vx = (ev.clientX - r.left) / r.width * m.W;
+        show(Math.max(m.n0, Math.min(m.n1, Math.round(m.n0 + (vx - m.padL) / m.pw * (m.n1 - m.n0)))));
+      }
+      function leave() { cur = null; line.setAttribute('visibility', 'hidden'); if (ro && m.readout) ro.innerHTML = m.readout(null); }
       svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move); svg.addEventListener('pointerleave', leave);
+      svg.addEventListener('blur', leave);
+      svg.addEventListener('keydown', function (e) {
+        var step = e.shiftKey ? 7 : 1, start = m.today != null ? m.today : m.n1;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          var n = cur === null ? start : cur + (e.key === 'ArrowLeft' ? -step : step);
+          show(Math.max(m.n0, Math.min(m.n1, n)));
+        } else if (e.key === 'Escape') leave();
+      });
     });
   }
 

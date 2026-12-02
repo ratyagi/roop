@@ -1,4 +1,6 @@
-# Vim
+# Roop · रूप
+
+रूप (roop) means form: the shape you are growing into. Roop is a private, kind place to watch that happen.
 
 A private weight trend tracker. A noise-filtered trend line, a goal date with a likely window and probabilities, waist-to-height and waist-to-hip ratios, BMI, and a self-check of how accurate its own forecasts have been.
 Static site. No server, no accounts, no tracking. Sidebar layout on desktop, full-screen app with a bottom bar on phones.
@@ -12,9 +14,10 @@ Static site. No server, no accounts, no tracking. Sidebar layout on desktop, ful
 - **Keep steady mode**: after you reach a goal, track time inside a range instead.
 - **Navigation**: Today, Logs, Progress and Settings, with the + button in the middle on phones. Progress holds two views, Trends (charts and readings) and Insights (forecast and patterns), switched at the top.
 - **Today screen**: distance to goal, whether you are on pace, the likely goal date, the trend chart with forecast, a what-if pace slider, the last 7 days (trend change and how many days you logged), and your body ratios.
-- **On pace**: your recent trend pace compared with your weekly target. The target comes from your target date if you set one, otherwise 0.5% of your weight per week. Within 90% of the target counts as on pace.
+- **Pace status** ("Nice and steady", "A little slower than planned", "Holding steady", "Up a little for now"): your recent trend pace compared with your weekly target. The target comes from your target date if you set one, otherwise 0.5% of your weight per week. Within 90% of the target counts as on pace.
 - **Body measurements**: log waist (at navel level) and hip (widest part). Today shows waist-to-height and waist-to-hip with a band gauge, what the band means and how to measure. Tap a row to expand it.
-- **Themes**: Dark (default) and Light. Switch with the moon/sun button on Today or in Settings > Appearance. It is saved per device.
+- **Look**: warm and rounded, inspired by how calm apps like Headspace keep things gentle (one clear next step, kind wording, soft slow motion), with its own rose palette and रूप logo.
+- **Themes**: Day (default, warm off-white) and Evening (deep navy with warm text). Switch with the sun and moon at the top of Today, or in Settings > Appearance. It is saved per device.
 - Decimals work in every field (72.4, 72,4, 169.5, 5 ft 6.5 in).
 
 ## How your data stays private
@@ -33,7 +36,7 @@ Worth flagging:
 
 ```
 git add .
-git commit -m "Update Vim"
+git commit -m "Update Roop"
 git push
 ```
 
@@ -110,6 +113,7 @@ Open the app with `#demo` on the end of the URL. Nothing is saved in that mode.
 ## Files
 
 - `index.html`, `style.css`: shell and look
+- `fonts/`: Figtree, the app font, stored here so the app works offline and loads nothing from other sites (SIL Open Font License, see `fonts/OFL-Figtree.txt`). The रूप logo is drawn from Rozha One (`fonts/OFL-RozhaOne.txt`).
 - `model.js`: Kalman filter, forecast, simulation, back-test (runs in Node too)
 - `stats.js`: turns readings into everything the screens show (runs in Node too)
 - `charts.js`: charts

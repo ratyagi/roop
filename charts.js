@@ -66,7 +66,7 @@
       s.push('<polygon points="' + pts(o.band.hi, x, y).concat(pts(o.band.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.fg+'" fill-opacity=".07"/>');
     }
     if (o.fc) {
-      s.push('<polygon points="' + pts(o.fc.hi, x, y).concat(pts(o.fc.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.b+'" fill-opacity=".18"/>');
+      s.push('<polygon points="' + pts(o.fc.hi, x, y).concat(pts(o.fc.lo.slice().reverse(), x, y)).join(' ') + '" fill="'+TH.b+'" fill-opacity=".18" class="fc-a"/>');
     }
     if (o.today != null && o.today > o.n0 && o.today <= o.n1) {
       s.push('<line x1="' + f1(x(o.today)) + '" x2="' + f1(x(o.today)) + '" y1="' + padT + '" y2="' + (padT + ph) + '" stroke="'+TH.mute+'" stroke-dasharray="2 4"/>');
@@ -77,7 +77,7 @@
       s.push('<text x="' + (padL + 2) + '" y="' + f1(y(o.goal) - 6) + '" style="fill:'+TH.fg+';font-weight:700">' + (o.goalLabel || 'Goal') + '</text>');
       if (o.goalWin && o.goalWin.n1 > o.n0 && o.goalWin.n0 < o.n1) {
         var gx0 = x(Math.max(o.n0, o.goalWin.n0)), gx1 = x(Math.min(o.n1, o.goalWin.n1));
-        s.push('<line x1="' + f1(gx0) + '" x2="' + f1(Math.max(gx1, gx0 + 2)) + '" y1="' + f1(y(o.goal)) + '" y2="' + f1(y(o.goal)) + '" stroke="'+TH.b+'" stroke-width="6" stroke-linecap="round"/>');
+        s.push('<line x1="' + f1(gx0) + '" x2="' + f1(Math.max(gx1, gx0 + 2)) + '" y1="' + f1(y(o.goal)) + '" y2="' + f1(y(o.goal)) + '" stroke="'+TH.b+'" stroke-width="6" stroke-linecap="round" class="fc-a"/>');
         if (o.goalWin.mid != null && o.goalWin.mid >= o.n0 && o.goalWin.mid <= o.n1) s.push('<rect x="' + f1(x(o.goalWin.mid) - 1.25) + '" y="' + f1(y(o.goal) - 9) + '" width="2.5" height="18" rx="1" fill="'+TH.fg+'"/>');
       }
     }
@@ -87,7 +87,7 @@
     }
     if (o.fc) {
       if (o.fc.straight) s.push('<polyline points="' + pts(o.fc.straight, x, y).join(' ') + '" fill="none" stroke="'+TH.c+'" stroke-width="1.6" stroke-dasharray="6 5"/>');
-      s.push('<polyline points="' + pts(o.fc.mid, x, y).join(' ') + '" fill="none" stroke="'+TH.b+'" stroke-width="2.2" stroke-dasharray="1 5" stroke-linecap="round"/>');
+      s.push('<polyline points="' + pts(o.fc.mid, x, y).join(' ') + '" fill="none" stroke="'+TH.b+'" stroke-width="2.2" stroke-dasharray="1 5" stroke-linecap="round" class="fc-a"/>');
       var em = o.fc.mid[o.fc.mid.length - 1], es = o.fc.straight && o.fc.straight[o.fc.straight.length - 1];
       if (em && o.fc.mid.length > 8 && !o.goalWin) {
         var ym = y(em.v), ys = es ? y(es.v) : null, ex = f1(x(em.n) - 4);

@@ -90,7 +90,7 @@ kbd { font: 600 12px/1 inherit; padding: 4px 7px; border-radius: 6px; background
 /* ------------------------------------------------------------ page header, grid, cards */
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px 16px; }
 .head .date { color: var(--text2); font-size: 13px; font-weight: 600; }
-.head h1 { margin: 2px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.head h1 { margin: 2px 0 0; font-size: clamp(1.75rem, 1vw + 1.45rem, 1.875rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .h2 { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin: 28px 4px 10px; }
 .sub { color: var(--text2); font-size: 13px; line-height: 1.45; }
 .sub b { color: var(--text); font-weight: 600; }
@@ -374,10 +374,10 @@ button.li { min-height: 52px; }
 .today .col-side { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .today .card { margin-bottom: 0; }
 .hero-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.hero-v { font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -.04em; margin-top: 6px; }
+.hero-v { font-size: clamp(3.25rem, 5vw + 1.75rem, 4rem); line-height: 1; font-weight: 700; letter-spacing: -.04em; margin-top: 6px; }
 .hero-v small { font-size: 22px; font-weight: 600; color: var(--text2); letter-spacing: 0; margin-left: 6px; }
 .hero-side { text-align: right; }
-.hero-side .num { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.hero-side .num { font-size: clamp(1.125rem, 1vw + 0.9rem, 1.375rem); font-weight: 700; letter-spacing: -.02em; }
 .pillrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 14px; }
 .pillrow .sub { font-size: 14px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 14px; background: var(--card2); color: var(--text); }
@@ -402,7 +402,7 @@ button.li { min-height: 52px; }
 .whatif .sub { font-size: 14px; }
 .duo { display: flex; gap: 20px; }
 .duo > div { flex: 1; min-width: 0; }
-.stat { font-size: 34px; font-weight: 700; letter-spacing: -.03em; margin-top: 4px; line-height: 1.1; }
+.stat { font-size: clamp(1.75rem, 1.5vw + 1.35rem, 2.125rem); font-weight: 700; letter-spacing: -.03em; margin-top: 4px; line-height: 1.1; }
 .stat small { font-size: 15px; font-weight: 600; color: var(--text2); letter-spacing: 0; margin-left: 4px; }
 .days { display: flex; gap: 6px; margin-top: 14px; }
 .day { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 12px; background: var(--card2); color: var(--text2); font-size: 12px; font-weight: 600; }
@@ -419,7 +419,7 @@ button.li { min-height: 52px; }
 .brow-btn { display: block; width: 100%; text-align: left; padding: 14px 0 4px; border-radius: 8px; }
 .brow-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .brow-t { font-size: 15px; font-weight: 600; }
-.brow-v { font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
+.brow-v { font-size: clamp(1.5rem, 1vw + 1.25rem, 1.75rem); font-weight: 700; letter-spacing: -.03em; }
 .brow-n { display: block; margin-top: 8px; font-size: 14px; color: var(--text2); }
 .gauge { position: relative; display: block; height: 8px; border-radius: 999px; background: var(--card3); margin: 16px 0 8px; }
 .gauge i { position: absolute; display: block; }
@@ -440,5 +440,15 @@ button.li { min-height: 52px; }
 .sheet-tabs { margin-bottom: 14px; }
 .bprev { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card2); font-size: 14px; color: var(--text2); line-height: 1.6; }
 .bprev b { color: var(--text); }
-@media (max-width: 420px) { .hero-v { font-size: 54px; } .stat { font-size: 30px; } .card { padding: 16px; } }
+@media (max-width: 420px) { .card { padding: 16px; } }
 .nowrap { white-space: nowrap; }
+
+/* purposeful motion: only to show that something changed, and off when reduce motion is on */
+@keyframes g-slide { from { left: var(--from); } }
+@keyframes g-grow { from { width: var(--fromw); } }
+@keyframes fc-in { from { opacity: 0; } }
+.gauge .move { animation: g-slide .5s cubic-bezier(.2,.8,.2,1); }
+.gauge .grow { animation: g-grow .5s cubic-bezier(.2,.8,.2,1); }
+.cslot.fresh .fc-a { animation: fc-in .4s ease-out; }
+.btn[aria-busy="true"] { opacity: .75; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .gauge .move, .gauge .grow, .cslot.fresh .fc-a { animation: none; } }

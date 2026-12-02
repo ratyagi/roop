@@ -76,6 +76,8 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 - Missed days are filled in with a straight line and shown as hollow dots.
 - Want to keep using Excel? Re-import the sheet any time. It merges by date.
 - **Export to Excel** gives you a fresh `.xlsx` from the app.
+- **Restore backup** shows what the file holds and asks before it changes anything. Erase and restore take a moment on purpose, so you can see them happen.
+- Motion is used only to show a change (a gauge mark sliding to a new value, the forecast fading in after a range change) and switches off when your device's reduce-motion setting is on.
 
 ## Logs tab
 - Three short journals for the days food noise hits: **Moment log** (30 seconds, any number per day), **Evening log** (2 minutes, one per day) and **Weekly review** (10 minutes, one per week, dated by the week's last day).

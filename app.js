@@ -147,6 +147,13 @@
     return '<div class="seg sheet-tabs" role="group" aria-label="What to log"><button data-action="sheet-weight" class="' + (cur === 'weight' ? 'on' : '') + '" aria-pressed="' + (cur === 'weight') + '">Weight</button>' +
       '<button data-action="sheet-body" class="' + (cur === 'body' ? 'on' : '') + '" aria-pressed="' + (cur === 'body') + '">Waist and hip</button></div>';
   }
+  // Rare actions that change a lot of data get a short, visible pause so the confirmation reads as real.
+  function slowGo(btn, busy, fn) {
+    if (btn.disabled) return;
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = busy;
+    setTimeout(fn, reduceMotion() ? 0 : 650);
+  }
+  function reduceMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function openLog(date) {
     var today = S.localToday(); date = date || today;
     var A = lastA || analyze(), hasData = A.series && A.series.length;
@@ -453,6 +460,13 @@
       lmap = cleanLogs(lmap); var lkeys = Object.keys(lmap).filter(function (k) { return !lmap[k].deleted; });
       var bmap = cleanBody(j.body), bkeys = Object.keys(bmap).filter(function (k) { return !bmap[k].del; });
       if (!keys.length && !lkeys.length && !bkeys.length) { toast('That backup has no readings in it'); return; }
+      var parts = [plural(keys.length, 'reading')]; if (bkeys.length) parts.push(plural(bkeys.length, 'measurement')); if (lkeys.length) parts.push(plural(lkeys.length, 'log'));
+      openSheet('<h2>Restore this backup?</h2><div class="sub">It has ' + parts.join(', ') + (j.settings ? ', and your settings' : '') + '. Where a date is in both, the backup wins, even over newer readings here. Nothing else is removed.</div>' +
+        '<div class="row-btns"><button class="btn primary" id="rs-go">Restore</button><button class="btn" id="rs-no">Cancel</button></div>', function (el) {
+        $('#rs-no', el).addEventListener('click', closeSheet);
+        $('#rs-go', el).addEventListener('click', function () { slowGo(this, 'Restoring…', function () { closeSheet(); apply(); }); });
+      });
+      function apply() {
       // Restoring is an explicit choice, so the backup wins over anything newer here (including an erase).
       var now = Date.now(), added = 0, changed = 0;
       keys.forEach(function (k) {
@@ -465,6 +479,7 @@
       lkeys.forEach(function (k) { logs.entries[k] = Object.assign({}, lmap[k], { updated: now }); });
       persist(); if (lkeys.length) persistLogs(); analyze(); render();
       toast('Restored ' + plural(keys.length, 'reading') + (added || changed ? ' (' + added + ' added, ' + changed + ' changed)' : '') + (lkeys.length ? ' and ' + plural(lkeys.length, 'log') : '') + (bkeys.length ? ', ' + plural(bkeys.length, 'measurement') : ''));
+      }
     };
     r.readAsText(file);
   }
@@ -503,6 +518,12 @@
     return v > cut ? { label: 'Above the ' + cut.toFixed(2) + ' cut-off', cls: 'orange' } : { label: 'Under the ' + cut.toFixed(2) + ' cut-off', cls: 'green' };
   }
   function pct01(v, lo, hi) { return clamp((v - lo) / (hi - lo) * 100, 0, 100).toFixed(1); }
+  // A gauge mark slides from where it was to where it is now, but only when its value changed.
+  var gaugeWas = {};
+  function gmove(key, pct) {
+    var was = gaugeWas[key]; gaugeWas[key] = pct;
+    return was !== undefined && was !== pct ? ' move" style="--from:' + was + '%;left:' + pct + '%' : '" style="left:' + pct + '%';
+  }
   // Body card on Today: three expandable rows, each with a band gauge.
   function bodyPanel(A) {
     var B = bodyStats(), lu = lenUnit(), hc = state.settings.heightCm, open = ui.bopen;
@@ -524,7 +545,7 @@
       var hist = B.recs.filter(function (r) { return r.w; }).slice(-5).reverse();
       wMore += '<div class="bhist"><b>History</b>' + hist.map(function (r) { return '<button class="bh-row" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="num">' + fl(r.w) + ' ' + lu + ', ' + (r.w / hc).toFixed(3) + '</span></button>'; }).join('') + '</div>';
       h += row('whtr', 'Waist-to-height', B.whtr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:25%;width:25%"></i><i class="tick" style="left:50%"></i><i class="dot ' + b.cls + '" style="left:' + pct01(B.whtr.value, 0.3, 0.7) + '%"></i></span>' +
+        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:25%;width:25%"></i><i class="tick" style="left:50%"></i><i class="dot ' + b.cls + gmove('whtr', pct01(B.whtr.value, 0.3, 0.7)) + '"></i></span>' +
         '<span class="gscale" aria-hidden="true"><i style="left:0">0.3</i><i style="left:25%">0.4</i><i style="left:50%">0.5</i><i style="left:100%">0.7</i></span>',
         '<b class="' + b.cls + '">' + b.label + '.</b> Waist ' + fl(B.waist.w) + ' ' + lu + ' is ' + toLen(Math.abs(over)).toFixed(2) + ' ' + lu + (over > 0 ? ' over' : ' under') + ' half your height (' + toLen(B.whtr.half).toFixed(2) + ' ' + lu + ').', wMore);
     } else {
@@ -539,7 +560,7 @@
     if (B.whr) {
       var c = whrBand(B.whr.value), rec = B.recs.filter(function (r) { return r.d === B.whr.d; })[0];
       h += row('whr', 'Waist-to-hip', B.whr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:0;width:' + cp + '%"></i><i class="tick" style="left:' + cp + '%"></i><i class="dot ' + c.cls + '" style="left:' + pct01(B.whr.value, 0.6, 1.0) + '%"></i></span>' +
+        '<span class="gauge" aria-hidden="true"><i class="zone' + (gaugeWas.cut !== undefined && gaugeWas.cut !== cp ? ' grow" style="--fromw:' + gaugeWas.cut + '%;' : '" style="') + 'left:0;width:' + cp + '%"></i><i class="tick' + gmove('cut', cp) + '"></i><i class="dot ' + c.cls + gmove('whr', pct01(B.whr.value, 0.6, 1.0)) + '"></i></span>' +
         '<span class="gscale" aria-hidden="true"><i style="left:0">0.6</i><i style="left:' + cp + '%">' + cut.toFixed(2) + '</i><i style="left:100%">1.0</i></span>',
         '<b class="' + c.cls + '">' + c.label + '.</b> Waist ' + fl(rec.w) + ' ' + lu + ' over hip ' + fl(rec.h) + ' ' + lu + (B.whr.d !== B.waist.d ? ', from ' + fdate(B.whr.d) : '') + '.', hMore);
     } else {
@@ -847,6 +868,8 @@
       el.innerHTML = b(W); changed = true;
     });
     if (changed) C.bind(v);
+    if (changed && ui.fresh) { $$('.cslot', v).forEach(function (el) { el.classList.add('fresh'); }); }
+    ui.fresh = false;
   }
 
   function rangeControls() {
@@ -1621,7 +1644,7 @@
     var tp = e.target.closest('[data-theme-pick]'); if (tp) { applyTheme(tp.dataset.themePick); render(); return; }
     var t = e.target.closest('[data-action],[data-tab],[data-range]'); if (!t) return;
     if (t.dataset.tab) { goTab(t.dataset.tab); return; }
-    if (t.dataset.range) { ui.range = t.dataset.range; render(); return; }
+    if (t.dataset.range) { ui.range = t.dataset.range; ui.fresh = true; render(); return; }
     var a = t.dataset.action;
     if (a === 'log') openLog();
     else if (a === 'rd') { ui.rd = !ui.rd; render(); }
@@ -1633,7 +1656,7 @@
     else if (a === 'sheet-body') { closeSheet(); openBody(); }
     else if (a === 'body') openBody(t.dataset.date);
     else if (a === 'showallbody') { ui.showAllBody = true; render(); }
-    else if (a === 'fc') { ui.fc = !ui.fc; render(); }
+    else if (a === 'fc') { ui.fc = !ui.fc; ui.fresh = ui.fc; render(); }
     else if (a === 'edit') openLog(t.dataset.date);
     else if (a === 'del') deleteEntry(t.dataset.date);
     else if (a === 'showall') { ui.showAll = true; render(); }
@@ -1650,11 +1673,11 @@
       openSheet('<h2>Erase all readings?</h2><div class="sub">This clears every weight reading and body measurement on this device, and the sync file in your repo is overwritten with an empty one. Older versions stay in the private repo git history until you delete the repo. A backup file first is a good idea.</div>' +
         '<div class="row-btns"><button class="btn danger" id="erase-go">Erase everything</button><button class="btn" id="erase-no">Cancel</button></div>', function (el) {
         $('#erase-no', el).addEventListener('click', closeSheet);
-        $('#erase-go', el).addEventListener('click', function () {
+        $('#erase-go', el).addEventListener('click', function () { slowGo(this, 'Erasing…', function () {
           var now = Date.now(); Object.keys(state.entries).forEach(function (k) { state.entries[k] = { kg: 0, t: now, del: true }; });
           Object.keys(state.body || {}).forEach(function (k) { state.body[k] = { w: null, h: null, t: now, del: true }; });
           persist(); closeSheet(); analyze(); render(); toast('All readings erased');
-        });
+        }); });
       });
     }
     else if (a === 'lg-day') { ui.ld = t.dataset.d; render(); }
@@ -1669,10 +1692,10 @@
       openSheet('<h2>Erase all logs?</h2><div class="sub">This clears every moment log, evening log and weekly review on this device. The next sync clears them in your repo too. Older versions stay in the private repo git history until you delete the repo.</div>' +
         '<div class="row-btns"><button class="btn danger" id="elog-go">Erase all logs</button><button class="btn" id="elog-no">Cancel</button></div>', function (el) {
         $('#elog-no', el).addEventListener('click', closeSheet);
-        $('#elog-go', el).addEventListener('click', function () {
+        $('#elog-go', el).addEventListener('click', function () { slowGo(this, 'Erasing…', function () {
           Object.keys(logs.entries).forEach(function (k) { logs.entries[k] = tombstone(logs.entries[k]); });
           persistLogs(); closeSheet(); render(); toast('All logs erased');
-        });
+        }); });
       });
     }
     else if (a === 'sync-on') saveSyncForm();

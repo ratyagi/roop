@@ -600,8 +600,6 @@
       sheetTabs('body') + '<h2 id="bt">' + (ex ? 'Update measurements' : 'Log measurements') + '</h2>' +
       '<div class="list"><div class="li"><label for="bw">Waist, navel level (' + lu + ')</label><input id="bw" class="num w1" type="text" inputmode="decimal" autocomplete="off" placeholder="' + (latest && latest.w ? fl(latest.w) : 'e.g. ' + (lu === 'cm' ? '82.5' : '32.5')) + '" value="' + (ex && ex.w ? fl(ex.w) : '') + '"></div>' +
       '<div class="li"><label for="bh">Hip, widest part (' + lu + ')</label><input id="bh" class="num w1" type="text" inputmode="decimal" autocomplete="off" placeholder="optional" value="' + (ex && ex.h ? fl(ex.h) : '') + '"></div></div>' +
-      '<div class="bprev" id="bprev" aria-live="polite"></div>' +
-      '<div class="sub" style="margin-top:8px">Waist: tape level with your navel (that is about halfway between the lowest rib and the top of the hip bone), relaxed, after a normal breath out, not pulled tight. Hip: around the widest part, tape parallel to the floor. Same spot and same time of day each time. Taking two or three readings and entering the average cuts the error.</div>' +
       '<div class="chips-row"><button class="chip" id="bd-today">Today</button><button class="chip" id="bd-yest">Yesterday</button>' +
       '<input id="bd" class="datein" type="date" value="' + date + '" min="' + MINDATE + '" max="' + today + '" aria-label="Date"></div>' +
       '<div class="ferr hide" id="berr"></div>' +
@@ -610,18 +608,7 @@
       function (el) {
         var w = $('#bw', el), h = $('#bh', el), d = $('#bd', el), err = $('#berr', el), typed = false;
         w.focus();
-        function preview() {
-          var p = $('#bprev', el), wv = parseNum(w.value), hv = parseNum(h.value), hc = state.settings.heightCm, out = [];
-          var wc = isFinite(wv) ? fromLen(wv) : null, hcm = isFinite(hv) ? fromLen(hv) : null;
-          if (wc && (wc < 40 || wc > 250)) wc = null; if (hcm && (hcm < 50 || hcm > 250)) hcm = null;
-          if (wc && hc) { var r = wc / hc, b = whtrBand(r); out.push('Waist-to-height <b class="num">' + r.toFixed(3) + '</b>: <span class="' + b.cls + '">' + b.label.toLowerCase() + '</span>'); }
-          else if (wc) out.push('Add your height in Settings to see waist-to-height.');
-          if (wc && hcm) { var q = wc / hcm, c = whrBand(q); out.push('Waist-to-hip <b class="num">' + q.toFixed(3) + '</b>: <span class="' + c.cls + '">' + c.label.toLowerCase() + '</span>'); }
-          p.innerHTML = out.length ? out.join('<br>') : 'Your ratios show here as you type.';
-        }
-        [w, h].forEach(function (x) { x.addEventListener('input', preview); });
         function refresh() {
-          preview();
           var e2 = rec(d.value); $('#bdel', el).classList.toggle('hide', !e2);
           $('#bsave', el).textContent = e2 ? 'Update' : 'Save'; $('h2', el).textContent = e2 ? 'Update measurements' : 'Log measurements';
           $('#bd-today', el).classList.toggle('on', d.value === today); $('#bd-yest', el).classList.toggle('on', d.value === S.dayStr(S.dayNum(today) - 1));

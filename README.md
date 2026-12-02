@@ -74,7 +74,7 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 
 ## Daily use
 
-- Tap **+** and type today's weight. Takes 5 seconds. Switch to the **Waist and hip** tab in the same sheet to log measurements; your ratios show as you type.
+- Tap **+** and type today's weight. Takes 5 seconds. Switch to the **Waist and hip** tab in the same sheet to log measurements. Your ratios update on Today after you save.
 - Past days: change the date in the same sheet.
 - Missed days are filled in with a straight line and shown as hollow dots.
 - Want to keep using Excel? Re-import the sheet any time. It merges by date.

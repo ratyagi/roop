@@ -444,8 +444,6 @@ button.li { min-height: 52px; }
 .bh-row .num { color: var(--text); font-weight: 600; }
 .bh-row:hover { color: var(--text); }
 .sheet-tabs { margin-bottom: 14px; }
-.bprev { margin-top: 10px; padding: 12px 16px; border-radius: 18px; background: var(--card2); font-size: 14px; color: var(--text2); line-height: 1.6; }
-.bprev b { color: var(--text); }
 @media (max-width: 420px) { .card { padding: 16px; } }
 .nowrap { white-space: nowrap; }
 

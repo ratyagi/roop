@@ -486,3 +486,20 @@ button.li { min-height: 52px; }
 .daynight button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .daynight button, .theme-opt .scene { transition: none; } }
 input[type=range] { background: transparent; }
+
+/* body measures: switch + arc gauge */
+.mchips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.mchip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; min-height: 56px; border-radius: 18px; background: var(--card2); text-align: left; }
+.mchip span { font-size: 12px; font-weight: 600; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mchip b { font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.mchip b i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.mchip.on { background: var(--card); box-shadow: inset 0 0 0 2px var(--accent); }
+.mchip:hover { background: var(--card3); } .mchip.on:hover { background: var(--card); }
+.mchip:focus-visible, .about:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.arcwrap { max-width: 320px; margin: 14px auto 0; }
+.arc { display: block; width: 100%; height: auto; }
+.arc-t { font-size: 13px; font-weight: 600; fill: var(--text2); }
+.arc-l { font-size: 14px; font-weight: 700; fill: var(--text2); }
+.arc-v { font-size: 46px; font-weight: 800; letter-spacing: -.03em; }
+.arc-band { margin: 6px 0 0; font-size: 14px; color: var(--text2); line-height: 1.45; text-align: center; }
+.about { display: block; margin: 8px auto 0; font-size: 14px; }

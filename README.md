@@ -1,7 +1,7 @@
 # Vim
 
-A private weight trend tracker. Activity rings, a noise-filtered trend line, a goal date with a likely window and probabilities, BMI, and a self-check of how accurate its own forecasts have been.
-Static site. No server, no accounts, no tracking. Opens as a framed window on desktop and as a full-screen app on phones.
+A private weight trend tracker. A noise-filtered trend line, a goal date with a likely window and probabilities, waist-to-height and waist-to-hip ratios, BMI, and a self-check of how accurate its own forecasts have been.
+Static site. No server, no accounts, no tracking. Sidebar layout on desktop, full-screen app with a bottom bar on phones.
 
 ## What it does with your numbers
 
@@ -11,8 +11,10 @@ Static site. No server, no accounts, no tracking. Opens as a framed window on de
 - **Self-check**: it replays your history, forecasting 7 days ahead at every point, and compares with what happened. If past forecasts were too confident, ranges are widened.
 - **Keep steady mode**: after you reach a goal, track time inside a range instead.
 - **Navigation**: Today, Logs, Progress and Settings, with the + button in the middle on phones. Progress holds two views, Trends (charts and readings) and Insights (forecast and patterns), switched at the top.
-- **Themes**: Violet Dusk (default), Sunset and the original Fitness colours. Pick one in Settings > Appearance. It is saved per device.
-- **Rings**: goal progress, last 7 days against your weekly target, and a daily ring that closes when you log today.
+- **Today screen**: distance to goal, whether you are on pace, the likely goal date, the trend chart with forecast, a what-if pace slider, the last 7 days (trend change and how many days you logged), and your body ratios.
+- **On pace**: your recent trend pace compared with your weekly target. The target comes from your target date if you set one, otherwise 0.5% of your weight per week. Within 90% of the target counts as on pace.
+- **Body measurements**: log waist (at navel level) and hip (widest part). Today shows waist-to-height and waist-to-hip with a band gauge, what the band means and how to measure. Tap a row to expand it.
+- **Themes**: Dark (default) and Light. Switch with the moon/sun button on Today or in Settings > Appearance. It is saved per device.
 - Decimals work in every field (72.4, 72,4, 169.5, 5 ft 6.5 in).
 
 ## How your data stays private
@@ -69,7 +71,7 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 
 ## Daily use
 
-- Tap the green **+** and type today's weight. Takes 5 seconds.
+- Tap **+** and type today's weight. Takes 5 seconds. Switch to the **Waist and hip** tab in the same sheet to log measurements; your ratios show as you type.
 - Past days: change the date in the same sheet.
 - Missed days are filled in with a straight line and shown as hollow dots.
 - Want to keep using Excel? Re-import the sheet any time. It merges by date.
@@ -87,12 +89,16 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 
 - **Trend weight**: Kalman filter estimate of true weight. Daily readings swing 1 to 2 kg from water.
 - **Pace**: the filter's own estimate of kg per week, with an 80% band. It slows down over time (damped), as real loss usually does.
-- **Forecast**: the green dashed line is the model's expectation, the shaded area the likely range for a single reading. "Same pace" (cyan) is a plain straight line, shown for comparison.
+- **Forecast**: the dotted blue line is the model's expectation, the shaded area the likely range for a single reading. The thick blue stretch on the goal line is the likely goal window, with a tick at the most likely date. The thin dashed line is a plain straight line at today's pace, shown for comparison.
+- **Chart reading**: drag across the chart on a phone, hover on a laptop, or focus it and use the left and right arrow keys (Shift for a week at a time).
 - **Goal date**: 2,000 simulated futures. The window is the 10th to 90th percentile of when the trend first reaches your goal.
 - **How far to trust this**: back-test of 7 day forecasts on your own history against a "no change" guess.
 - **Weekday effect**: each reading minus its trend, grouped by weekday. Shown only when it is larger than noise.
 - **Flat stretch**: trend moved less than 0.15 kg in 10 days.
 - **BMI**: WHO cut-offs, or Asia-Pacific cut-offs in Settings. It is a screen, not a diagnosis.
+- **Waist-to-height**: waist divided by height. Under 0.4 low, 0.4 to 0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high risk (NICE bands for adults).
+- **Waist-to-hip**: waist divided by hip. The WHO flags above 0.85 for women and above 0.90 for men. Pick yours on Today or in Settings.
+- Both ratios use the same navel-level waist. A tape error of half an inch moves waist-to-height by about 0.0075, so average two or three readings.
 - The chart draws the straight line (today's pace, unchanged) only when it sits visibly apart from the forecast, which flattens as pace usually fades.
 
 ## Try it with fake data
@@ -104,7 +110,7 @@ Open the app with `#demo` on the end of the URL. Nothing is saved in that mode.
 - `index.html`, `style.css`: shell and look
 - `model.js`: Kalman filter, forecast, simulation, back-test (runs in Node too)
 - `stats.js`: turns readings into everything the screens show (runs in Node too)
-- `charts.js`: charts and rings
+- `charts.js`: charts
 - `app.js`: storage, import/export, sync, screens (including the Logs tab)
 - `lib/xlsx.full.min.js`: SheetJS 0.18.5, bundled so no third-party script loads
 - `sw.js`, `manifest.webmanifest`, `icons/`: offline and home screen install

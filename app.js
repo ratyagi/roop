@@ -525,52 +525,88 @@
     var was = gaugeWas[key]; gaugeWas[key] = pct;
     return was !== undefined && was !== pct ? ' move" style="--from:' + was + '%;left:' + pct + '%' : '" style="left:' + pct + '%';
   }
-  // Body card on Today: three expandable rows, each with a band gauge.
+  // Arc gauge: the scale is split into its real bands, the band you are in is coloured, a dot marks the exact value.
+  // o: { bounds:[...], cls:[...per band], names:[...per band], value, label, text, aria }
+  function arcGauge(o) {
+    var cx = 150, cy = 158, r = 104, sw = 22, gap = 15, lo = o.bounds[0], hi = o.bounds[o.bounds.length - 1];
+    var ang = function (v) { return 180 - (clamp(v, lo, hi) - lo) / (hi - lo) * 180; }; // degrees, 180 = left end
+    var pt = function (deg, rad) { var t = deg * Math.PI / 180; return [cx + rad * Math.cos(t), cy - rad * Math.sin(t)]; };
+    var f = function (n) { return n.toFixed(1); };
+    var v = clamp(o.value, lo, hi), act = 0;
+    for (var i = 0; i < o.bounds.length - 1; i++) if (v >= o.bounds[i]) act = i;
+    var s = '<svg class="arc" viewBox="0 0 300 196" role="img" aria-label="' + esc(o.aria) + '">';
+    for (i = 0; i < o.bounds.length - 1; i++) {
+      var a0 = ang(o.bounds[i]) - (i ? gap / 2 : 0), a1 = ang(o.bounds[i + 1]) + (i < o.bounds.length - 2 ? gap / 2 : 0);
+      if (a0 - a1 < 2) { var m = (a0 + a1) / 2; a0 = m + 1; a1 = m - 1; }
+      var p0 = pt(a0, r), p1 = pt(a1, r);
+      s += '<path d="M' + f(p0[0]) + ' ' + f(p0[1]) + ' A' + r + ' ' + r + ' 0 0 1 ' + f(p1[0]) + ' ' + f(p1[1]) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:' + (i === act ? 'var(--' + o.cls[i] + ')' : 'var(--card3)') + '"/>';
+    }
+    o.bounds.forEach(function (bv, j) {
+      var ad = ang(bv), p = pt(ad, r + sw / 2 + 15), anchor = ad > 100 ? 'end' : ad < 80 ? 'start' : 'middle';
+      if (j === 0) { p = [cx - r, cy + 30]; anchor = 'middle'; } else if (j === o.bounds.length - 1) { p = [cx + r, cy + 30]; anchor = 'middle'; }
+      s += '<text x="' + f(p[0]) + '" y="' + f(p[1] + 4) + '" text-anchor="' + anchor + '" class="arc-t">' + o.fmt(bv) + '</text>';
+    });
+    var mp = pt(ang(v), r);
+    s += '<circle cx="' + f(mp[0]) + '" cy="' + f(mp[1]) + '" r="9" style="fill:var(--card);stroke:var(--text)" stroke-width="4"/>';
+    s += '<text x="150" y="118" text-anchor="middle" class="arc-l">' + o.label + '</text>';
+    s += '<text x="150" y="164" text-anchor="middle" class="arc-v num" style="fill:var(--' + o.cls[act] + ')">' + o.text + '</text></svg>';
+    return { svg: s, act: act };
+  }
+  // Body card on Today: pick waist-to-height, waist-to-hip or BMI; the picked one is drawn as an arc.
   function bodyPanel(A) {
-    var B = bodyStats(), lu = lenUnit(), hc = state.settings.heightCm, open = ui.bopen;
+    var B = bodyStats(), lu = lenUnit(), hc = state.settings.heightCm, sel = ui.bsel || 'whtr', cut = whrCut();
+    var bmiSc = S.SCALES[state.settings.bmiScale] || S.SCALES.who;
+    var bmiCls = bmiSc.cuts.length === 4 ? ['warn', 'good', 'warn', 'bad', 'bad'] : ['warn', 'good', 'warn', 'bad'];
+    var M = {
+      whtr: { name: 'Waist-to-height', short: 'Waist/height', has: !!B.whtr, val: B.whtr ? B.whtr.value : null, dec: 3, bounds: [0.3, 0.4, 0.5, 0.6, 0.7], cls: ['warn', 'good', 'warn', 'bad'],
+        names: ['below 0.4', 'healthy range, 0.4 to 0.49', 'increased risk, 0.5 to 0.59', 'high risk, 0.6 and above'] },
+      whr: { name: 'Waist-to-hip', short: 'Waist/hip', has: !!B.whr, val: B.whr ? B.whr.value : null, dec: 3, bounds: [0.6, cut, 1.0], cls: ['good', 'warn'],
+        names: ['under the ' + cut.toFixed(2) + ' cut-off', 'above the ' + cut.toFixed(2) + ' cut-off'] },
+      bmi: { name: 'BMI', short: 'BMI', has: !!A.bmi, val: A.bmi ? A.bmi.value : null, dec: 1, bounds: [16].concat(bmiSc.cuts, [40]), cls: bmiCls,
+        names: bmiSc.labels.map(function (l) { return l.toLowerCase(); }) }
+    };
     var h = '<section class="card body-card" aria-labelledby="body-h"><div class="cardhead"><div><div class="eyebrow" id="body-h">Body</div>' +
       '<div class="sub">' + (B.waist ? 'Waist measured ' + fdate(B.waist.d, true) : 'No waist measurement yet') + '</div></div>' +
       '<button class="btn small soft nowrap" data-action="body" aria-label="Log waist and hip">Log waist</button></div>';
-    function row(key, title, valHtml, gauge, bandHtml, more) {
-      return '<div class="brow"><button class="brow-btn" data-action="bopen" data-k="' + key + '" aria-expanded="' + (open === key) + '" aria-controls="bx-' + key + '">' +
-        '<span class="brow-top"><span class="brow-t">' + title + '</span><span class="brow-v num">' + valHtml + '</span></span>' + gauge +
-        '<span class="brow-n">' + bandHtml + '</span></button>' +
-        (open === key ? '<div class="bmore" id="bx-' + key + '">' + more + '</div>' : '') + '</div>';
-    }
-    // waist-to-height
-    var wMore = '<p><b>How to read it.</b> Under 0.4 is low, 0.4 to 0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high risk. The simple rule: keep your waist under half your height. These bands are for adults; they are less tested for a BMI of 35 or more.</p>' +
-      '<p><b>How to measure.</b> Tape level with your navel, about halfway between the lowest rib and the top of the hip bone, after a normal breath out, snug but not pressing. Average two or three readings.</p>' +
-      '<p><b>Tape error.</b> Half an inch (1.3 cm) moves this ratio by about ' + (hc ? (1.27 / hc).toFixed(4) : '0.0075') + ', so treat a small change as noise.</p>';
-    if (B.whtr) {
-      var b = whtrBand(B.whtr.value), over = B.waist.w - B.whtr.half;
-      var hist = B.recs.filter(function (r) { return r.w; }).slice(-5).reverse();
-      wMore += '<div class="bhist"><b>History</b>' + hist.map(function (r) { return '<button class="bh-row" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="num">' + fl(r.w) + ' ' + lu + ', ' + (r.w / hc).toFixed(3) + '</span></button>'; }).join('') + '</div>';
-      h += row('whtr', 'Waist-to-height', B.whtr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:25%;width:25%"></i><i class="tick" style="left:50%"></i><i class="dot ' + b.cls + gmove('whtr', pct01(B.whtr.value, 0.3, 0.7)) + '"></i></span>' +
-        '<span class="gscale" aria-hidden="true"><i style="left:0">0.3</i><i style="left:25%">0.4</i><i style="left:50%">0.5</i><i style="left:100%">0.7</i></span>',
-        '<b class="' + b.cls + '">' + b.label + '.</b> Waist ' + fl(B.waist.w) + ' ' + lu + ' is ' + toLen(Math.abs(over)).toFixed(2) + ' ' + lu + (over > 0 ? ' over' : ' under') + ' half your height (' + toLen(B.whtr.half).toFixed(2) + ' ' + lu + ').', wMore);
+    // the three measures as a switch, each showing its number
+    h += '<div class="mchips" role="group" aria-label="Measure">' + ['whtr', 'whr', 'bmi'].map(function (k) {
+      var m = M[k], act = 0;
+      if (m.has) for (var i = 0; i < m.bounds.length - 1; i++) if (m.val >= m.bounds[i]) act = i;
+      return '<button data-action="bsel" data-k="' + k + '" class="mchip' + (k === sel ? ' on' : '') + '" aria-pressed="' + (k === sel) + '" aria-label="' + m.name + (m.has ? ' ' + m.val.toFixed(m.dec) : '') + '"><span>' + m.short + '</span>' +
+        '<b class="num">' + (m.has ? '<i style="background:var(--' + m.cls[act] + ')"></i>' + m.val.toFixed(m.dec) : '--') + '</b></button>';
+    }).join('') + '</div>';
+    var m = M[sel], more = '', line = '';
+    if (sel === 'whtr') {
+      more = '<p><b>How to read it.</b> Under 0.4 is low, 0.4 to 0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high risk. The simple rule: keep your waist under half your height. These bands are for adults; they are less tested for a BMI of 35 or more.</p>' +
+        '<p><b>How to measure.</b> Tape level with your navel, about halfway between the lowest rib and the top of the hip bone, after a normal breath out, snug but not pressing. Average two or three readings.</p>' +
+        '<p><b>Tape error.</b> Half an inch (1.3 cm) moves this ratio by about ' + (hc ? (1.27 / hc).toFixed(4) : '0.0075') + ', so treat a small change as noise.</p>';
+      if (B.whtr) {
+        var over = B.waist.w - B.whtr.half, hist = B.recs.filter(function (r) { return r.w; }).slice(-5).reverse();
+        line = 'Waist ' + fl(B.waist.w) + ' ' + lu + ' is ' + toLen(Math.abs(over)).toFixed(2) + ' ' + lu + (over > 0 ? ' over' : ' under') + ' half your height (' + toLen(B.whtr.half).toFixed(2) + ' ' + lu + ').';
+        more += '<div class="bhist"><b>History</b>' + hist.map(function (r) { return '<button class="bh-row" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="num">' + fl(r.w) + ' ' + lu + ', ' + (r.w / hc).toFixed(3) + '</span></button>'; }).join('') + '</div>';
+      } else line = B.waist ? 'Add your height in Settings to see this.' : 'Log a waist measurement to see this.';
+    } else if (sel === 'whr') {
+      more = '<p><b>Which cut-off?</b> The WHO flags a ratio above 0.85 for women and above 0.90 for men.</p>' +
+        '<div class="seg" role="group" aria-label="Waist-to-hip cut-off"><button data-action="whrcut" data-v="0.85" class="' + (cut === 0.85 ? 'on' : '') + '" aria-pressed="' + (cut === 0.85) + '">0.85 women</button><button data-action="whrcut" data-v="0.90" class="' + (cut === 0.9 ? 'on' : '') + '" aria-pressed="' + (cut === 0.9) + '">0.90 men</button></div>' +
+        '<p><b>How to measure.</b> Same waist as waist-to-height. Hip around the widest part of the buttocks, tape parallel to the floor.</p>';
+      if (B.whr) { var rec = B.recs.filter(function (r) { return r.d === B.whr.d; })[0]; line = 'Waist ' + fl(rec.w) + ' ' + lu + ' over hip ' + fl(rec.h) + ' ' + lu + (B.whr.d !== B.waist.d ? ', from ' + fdate(B.whr.d) : '') + '.'; }
+      else line = 'Log a hip measurement with your waist to see this.';
     } else {
-      h += row('whtr', 'Waist-to-height', '--', '', B.waist ? 'Add your height in Settings to see this.' : 'Log a waist measurement to see this.', wMore +
-        (B.waist ? '<button class="btn small" data-tab="settings">Add height</button>' : '<button class="btn small" data-action="body">Add waist</button>'));
+      more = '<p><b>Bands.</b> ' + (state.settings.bmiScale === 'asia' ? 'Asia-Pacific cut-offs (picked in Settings): under 18.5, 18.5 to 22.9, 23 to 24.9, 25 to 29.9, 30 and above.' : 'Under 18.5, 18.5 to 24.9, 25 to 29.9, 30 and above.') + '</p>' +
+        '<p><b>Keep it in context.</b> BMI ignores muscle and where weight sits, so read it next to your two ratios, not instead of them. It uses your trend weight, not a single reading.</p>';
+      line = A.bmi ? 'From your trend weight of ' + fw(A.currentKg) + ' ' + unit() + '.' : 'Add your height in Settings to see this.';
     }
-    // waist-to-hip
-    var cut = whrCut(), cp = pct01(cut, 0.6, 1.0);
-    var hMore = '<p><b>Which cut-off?</b> The WHO flags a ratio above 0.85 for women and above 0.90 for men.</p>' +
-      '<div class="seg" role="group" aria-label="Waist-to-hip cut-off"><button data-action="whrcut" data-v="0.85" class="' + (cut === 0.85 ? 'on' : '') + '" aria-pressed="' + (cut === 0.85) + '">0.85 women</button><button data-action="whrcut" data-v="0.90" class="' + (cut === 0.9 ? 'on' : '') + '" aria-pressed="' + (cut === 0.9) + '">0.90 men</button></div>' +
-      '<p><b>How to measure.</b> Same waist as above. Hip around the widest part of the buttocks, tape parallel to the floor.</p>';
-    if (B.whr) {
-      var c = whrBand(B.whr.value), rec = B.recs.filter(function (r) { return r.d === B.whr.d; })[0];
-      h += row('whr', 'Waist-to-hip', B.whr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone' + (gaugeWas.cut !== undefined && gaugeWas.cut !== cp ? ' grow" style="--fromw:' + gaugeWas.cut + '%;' : '" style="') + 'left:0;width:' + cp + '%"></i><i class="tick' + gmove('cut', cp) + '"></i><i class="dot ' + c.cls + gmove('whr', pct01(B.whr.value, 0.6, 1.0)) + '"></i></span>' +
-        '<span class="gscale" aria-hidden="true"><i style="left:0">0.6</i><i style="left:' + cp + '%">' + cut.toFixed(2) + '</i><i style="left:100%">1.0</i></span>',
-        '<b class="' + c.cls + '">' + c.label + '.</b> Waist ' + fl(rec.w) + ' ' + lu + ' over hip ' + fl(rec.h) + ' ' + lu + (B.whr.d !== B.waist.d ? ', from ' + fdate(B.whr.d) : '') + '.', hMore);
+    if (m.has) {
+      var ai = 0; for (var bi = 0; bi < m.bounds.length - 1; bi++) if (m.val >= m.bounds[bi]) ai = bi;
+      var band = m.names[ai];
+      var g = arcGauge({ bounds: m.bounds, cls: m.cls, value: m.val, label: m.name, text: m.val.toFixed(m.dec), fmt: function (x) { return sel === 'bmi' ? String(+x.toFixed(1)) : x.toFixed(2).replace(/0$/, ''); },
+        aria: m.name + ' ' + m.val.toFixed(m.dec) + ', ' + band });
+      h += '<div class="arcwrap">' + g.svg + '</div><p class="arc-band"><b style="color:var(--' + m.cls[g.act] + ')">' + band.charAt(0).toUpperCase() + band.slice(1) + '.</b> ' + line + '</p>';
     } else {
-      h += row('whr', 'Waist-to-hip', '--', '', 'Log a hip measurement with your waist to see this.', hMore + '<button class="btn small" data-action="body">Add hip</button>');
+      h += '<p class="arc-band">' + line + '</p>' + (sel === 'whr' ? '<button class="btn small" data-action="body">Add hip</button>' : sel === 'whtr' && !B.waist ? '<button class="btn small" data-action="body">Add waist</button>' : '<button class="btn small" data-tab="settings">Add height</button>');
     }
-    // bmi
-    var bMore = '<p>Bands: under 18.5, 18.5 to 24.9, 25 to 29.9, 30 and above' + (state.settings.bmiScale === 'asia' ? ' (you picked Asia-Pacific cut-offs in Settings, which start lower)' : '') + '. It ignores muscle and where weight sits, so read it next to the two ratios above, not instead of them.</p>';
-    if (A.bmi) h += row('bmi', 'BMI', A.bmi.value.toFixed(1), '', A.bmi.label + '. A rough screen, from your trend weight.', bMore);
-    else h += row('bmi', 'BMI', '--', '', 'Add your height in Settings to see this.', bMore + '<button class="btn small" data-tab="settings">Add height</button>');
+    h += '<button class="linkbtn about" data-action="babout" aria-expanded="' + !!ui.babout + '" aria-controls="bx-about">' + (ui.babout ? 'Hide details' : 'How to read and measure this') + '</button>' +
+      (ui.babout ? '<div class="bmore" id="bx-about">' + more + '</div>' : '');
     return h + '</section>';
   }
   function bodyCard() {
@@ -1653,6 +1689,8 @@
     if (a === 'log') openLog();
     else if (a === 'rd') { ui.rd = !ui.rd; render(); }
     else if (a === 'wsel') { ui.wsel = ui.wsel === t.dataset.d ? null : t.dataset.d; render(); }
+    else if (a === 'bsel') { ui.bsel = t.dataset.k; render(); var bs = $('[data-action="bsel"][data-k="' + t.dataset.k + '"]'); if (bs) bs.focus({ preventScroll: true }); }
+    else if (a === 'babout') { ui.babout = !ui.babout; render(); var ba = $('[data-action="babout"]'); if (ba) ba.focus({ preventScroll: true }); }
     else if (a === 'bopen') { ui.bopen = ui.bopen === t.dataset.k ? null : t.dataset.k; render(); var bb = $('[data-action="bopen"][data-k="' + t.dataset.k + '"]'); if (bb) bb.focus({ preventScroll: true }); }
     else if (a === 'whrcut') { state.settings.whrCut = t.dataset.v; state.st = Date.now(); persist(); render(); var wb = $('[data-action="whrcut"][data-v="' + t.dataset.v + '"]'); if (wb) wb.focus({ preventScroll: true }); }
     else if (a === 'theme-toggle') { applyTheme(theme === 'dark' ? 'light' : 'dark'); render(); var tb2 = $('[data-action="theme-toggle"]'); if (tb2) tb2.focus({ preventScroll: true }); }

@@ -1,6 +1,6 @@
 /* Offline cache. Network first so updates to the app show up right away; cache is the fallback.
    Only caches this site's own files. It never touches api.github.com. */
-var CACHE = 'roop-v3';
+var CACHE = 'roop-v4';
 var FILES = ['./', 'index.html', 'style.css', 'model.js', 'stats.js', 'charts.js', 'app.js', 'lib/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/figtree.woff2', 'icons/favicon.svg', 'icons/favicon-32.png'];
 
 self.addEventListener('install', function (e) {

@@ -45,18 +45,18 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 ## Setup (about 10 minutes)
 
 ### 1. Put the app online
-- Create a **public** repo named `vim`.
+- Create a **public** repo named `roop`.
 - Upload everything in this folder to it.
 - Repo Settings > Pages > Source: `main` branch, `/ (root)`.
-- Your app is at `https://YOUR-NAME.github.io/vim/`.
+- Your app is at `https://YOUR-NAME.github.io/roop/`.
 
 ### 2. Make the private data repo
-- Create a **private** repo named `vim-data`.
+- Create a **private** repo named `roop-data`.
 - Tick "Add a README" so it has a branch.
 
 ### 3. Make a limited token
 - GitHub > Settings > Developer settings > Personal access tokens > Fine-grained tokens.
-- Repository access: **Only select repositories** > `vim-data`.
+- Repository access: **Only select repositories** > `roop-data`.
 - Permissions > Repository > **Contents: Read and write**. Nothing else.
 - Set an expiry (1 year is fine). Copy the token.
 
@@ -65,7 +65,7 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 - Import your Excel sheet (first sheet, a Date column and a Weight column).
 - Fill in height, goal weight, target date. Settings save as you type; there is no Save button.
 - Imports show the date order and unit they detected. Check both before you confirm. Sync only connects to a private repo.
-- Private sync: username, `vim-data`, file `data.json`, paste token > **Connect and sync**.
+- Private sync: username, `roop-data`, file `data.json`, paste token > **Connect and sync**.
 - Repeat the connect step on your other devices. They pull the same data.
 
 ### 5. Put it on your phone
@@ -81,6 +81,33 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 - **Export to Excel** gives you a fresh `.xlsx` from the app.
 - **Restore backup** shows what the file holds and asks before it changes anything. Erase and restore take a moment on purpose, so you can see them happen.
 - Motion is used only to show a change (a gauge mark sliding to a new value, the forecast fading in after a range change) and switches off when your device's reduce-motion setting is on.
+
+## What data.json looks like
+
+Your private repo holds two files: `data.json` (weights, measurements, settings) and `logs.json` (your logs). Both are plain, readable JSON.
+
+```json
+{
+  "app": "Roop",
+  "format": 2,
+  "settings": { "unit": "kg", "heightCm": 168.91, "goalKg": 75, "changed": "..." },
+  "weights": [
+    { "date": "2026-12-02", "kg": 79.9, "changed": "2026-12-02T12:40:11.204Z" }
+  ],
+  "measurements": [
+    { "date": "2026-11-09", "waistCm": 80.26, "waistIn": 31.6, "hipCm": 103.89, "hipIn": 40.9, "changed": "..." }
+  ],
+  "removed": [
+    { "type": "weight", "date": "2026-12-01", "changed": "..." }
+  ]
+}
+```
+
+- One record per line, sorted by date.
+- Weights are stored in kg and lengths in cm, whatever units you display. The inch values are there only to make the file easy to read.
+- `changed` is when that record was last edited. When two devices disagree, the newer edit wins.
+- `removed` keeps a note of deleted records, so a delete on one device also deletes on the other.
+- Older files (format 1) still load and are rewritten in this format on the next sync. Backup files use the same format, plus your logs.
 
 ## Logs tab
 - Three short journals for the days food noise hits: **Moment log** (30 seconds, any number per day), **Evening log** (2 minutes, one per day) and **Weekly review** (10 minutes, one per week, dated by the week's last day).

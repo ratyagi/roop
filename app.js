@@ -450,16 +450,16 @@
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Weight');
     XLSX.writeFile(wb, 'weight.xlsx');
   }
-  function backup() { DOWNLOAD('roop-backup.json', 'application/json', JSON.stringify({ v: 1, entries: state.entries, body: state.body, settings: state.settings, st: state.st, logs: liveLogs().sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }, null, 1)); }
+  function backup() { DOWNLOAD('roop-backup.json', 'application/json', prettyFile(toFile(state, { logs: liveLogs().sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }))); }
   function restoreBackup(file) {
     var r = new FileReader();
     r.onload = function () {
-      var j, ents;
-      try { j = JSON.parse(String(r.result)); if (!j || typeof j.entries !== 'object') throw new Error('bad'); ents = clean(j.entries); } catch (e) { toast('That is not a backup file'); return; }
+      var j, ents, fj;
+      try { j = JSON.parse(String(r.result)); fj = fromFile(j); if (!fj) throw new Error('bad'); ents = fj.entries; } catch (e) { toast('That is not a backup file'); return; }
       var keys = Object.keys(ents).filter(function (k) { return !ents[k].del; });
       var lmap = {}; (Array.isArray(j.logs) ? j.logs : []).forEach(function (e) { if (e && e.id) lmap[e.id] = e; });
       lmap = cleanLogs(lmap); var lkeys = Object.keys(lmap).filter(function (k) { return !lmap[k].deleted; });
-      var bmap = cleanBody(j.body), bkeys = Object.keys(bmap).filter(function (k) { return !bmap[k].del; });
+      var bmap = fj.body, bkeys = Object.keys(bmap).filter(function (k) { return !bmap[k].del; });
       if (!keys.length && !lkeys.length && !bkeys.length) { toast('That backup has no readings in it'); return; }
       var parts = [plural(keys.length, 'reading')]; if (bkeys.length) parts.push(plural(bkeys.length, 'measurement')); if (lkeys.length) parts.push(plural(lkeys.length, 'log'));
       openSheet('<h2>Restore this backup?</h2><div class="sub">It has ' + parts.join(', ') + (j.settings ? ', and your settings' : '') + '. Where a date is in both, the backup wins, even over newer readings here. Nothing else is removed.</div>' +
@@ -476,7 +476,7 @@
         state.entries[k] = { kg: ents[k].kg, t: now };
       });
       bkeys.forEach(function (k) { state.body[k] = { w: bmap[k].w, h: bmap[k].h, t: now }; });
-      if (j.settings) { state.settings = Object.assign({}, DEFAULTS, j.settings); state.st = Math.max(Date.now(), state.st || 0); }
+      if (j.settings) { state.settings = Object.assign({}, DEFAULTS, fj.settings); state.st = Math.max(Date.now(), state.st || 0); }
       lkeys.forEach(function (k) { logs.entries[k] = Object.assign({}, lmap[k], { updated: now }); });
       persist(); if (lkeys.length) persistLogs(); analyze(); render();
       toast('Restored ' + plural(keys.length, 'reading') + (added || changed ? ' (' + added + ' added, ' + changed + ' changed)' : '') + (lkeys.length ? ' and ' + plural(lkeys.length, 'log') : '') + (bkeys.length ? ', ' + plural(bkeys.length, 'measurement') : ''));
@@ -679,6 +679,59 @@
         refresh(); markDates();
       });
   }
+  /* ---------------------------------------------------------------- data.json format
+     Format 2 is meant to be read by a person: dated lists, plain names, ISO times, one record per line.
+     Weights are in kg and lengths in cm (inches are added for reading only). Format 1 files still load. */
+  var SETTING_ORDER = ['unit', 'hunit', 'heightCm', 'goalKg', 'goalDate', 'mode', 'bandKg', 'bmiScale', 'whrCut'];
+  function iso(t) { t = +t || 0; return new Date(t).toISOString(); }
+  function unIso(x) { if (typeof x === 'number') return x; var n = Date.parse(x); return isFinite(n) ? n : 0; }
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function toFile(st, extra) {
+    var settings = {}; SETTING_ORDER.forEach(function (k) { if (st.settings && st.settings[k] !== undefined) settings[k] = st.settings[k]; });
+    Object.keys(st.settings || {}).forEach(function (k) { if (settings[k] === undefined) settings[k] = st.settings[k]; });
+    settings.changed = iso(st.st);
+    var weights = [], measurements = [], removed = [];
+    Object.keys(st.entries || {}).sort().forEach(function (d) {
+      var e = st.entries[d];
+      if (e.del) removed.push({ type: 'weight', date: d, changed: iso(e.t) });
+      else weights.push({ date: d, kg: +(+e.kg).toFixed(4), changed: iso(e.t) });
+    });
+    Object.keys(st.body || {}).sort().forEach(function (d) {
+      var b = st.body[d];
+      if (b.del) { removed.push({ type: 'measurement', date: d, changed: iso(b.t) }); return; }
+      var m = { date: d };
+      if (b.w) { m.waistCm = +b.w.toFixed(4); m.waistIn = r2(b.w / 2.54); }
+      if (b.h) { m.hipCm = +b.h.toFixed(4); m.hipIn = r2(b.h / 2.54); }
+      m.changed = iso(b.t); measurements.push(m);
+    });
+    var o = { app: 'Roop', format: 2, note: 'Weights in kg, lengths in cm (the inch values are for reading only). "changed" is when a record was last edited; the newest edit wins when devices sync. "removed" lists deleted records so other devices delete them too.',
+      settings: settings, weights: weights, measurements: measurements, removed: removed };
+    if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+    return o;
+  }
+  // Reads format 2 or format 1 into the app's internal shape. Returns null if it is not Roop data.
+  function fromFile(j) {
+    if (!j || typeof j !== 'object') return null;
+    if (j.format === 2 || Array.isArray(j.weights)) {
+      var entries = {}, body = {};
+      (j.weights || []).forEach(function (w) { if (w && w.date) entries[w.date] = { kg: +w.kg, t: unIso(w.changed) }; });
+      (j.measurements || []).forEach(function (m) { if (m && m.date) body[m.date] = { w: m.waistCm != null ? +m.waistCm : null, h: m.hipCm != null ? +m.hipCm : null, t: unIso(m.changed) }; });
+      (j.removed || []).forEach(function (x) {
+        if (!x || !x.date) return; var t = unIso(x.changed);
+        if (x.type === 'weight' && (!entries[x.date] || entries[x.date].t < t)) entries[x.date] = { kg: 0, t: t, del: true };
+        if (x.type === 'measurement' && (!body[x.date] || body[x.date].t < t)) body[x.date] = { w: null, h: null, t: t, del: true };
+      });
+      var set = Object.assign({}, j.settings || {}), stt = unIso(set.changed); delete set.changed;
+      return { entries: clean(entries), body: cleanBody(body), settings: set, st: stt };
+    }
+    if (typeof j.entries === 'object') return { entries: clean(j.entries), body: cleanBody(j.body), settings: j.settings || {}, st: j.st || 0 };
+    return null;
+  }
+  // Pretty print: two-space indent, but each record in a list stays on one line.
+  function prettyFile(o) {
+    return JSON.stringify(o, null, 2).replace(/\{\n\s+("date"[\s\S]*?)\n\s+\}/g, function (m, inner) { return '{ ' + inner.split(/,\n\s+/).join(', ') + ' }'; })
+      .replace(/\{\n\s+("type"[\s\S]*?)\n\s+\}/g, function (m, inner) { return '{ ' + inner.split(/,\n\s+/).join(', ') + ' }'; }) + '\n';
+  }
   function clean(entries) {
     var o = {}; Object.keys(entries || {}).forEach(function (k) {
       var v = entries[k];
@@ -750,14 +803,16 @@
           var data;
           if (!text.trim()) data = { entries: {} };
           else { try { data = JSON.parse(text); } catch (e) { throw mkErr('The sync file in your repo is not valid. Open it on GitHub and fix or delete it, then sync again.', true); } }
-          if (!data || typeof data.entries !== 'object') throw mkErr('The sync file in your repo does not look like Roop data. Pick another file name or delete it.', true);
-          return { data: { entries: clean(data.entries), body: cleanBody(data.body), settings: data.settings || {}, st: data.st || 0 }, sha: j.sha };
+          var parsed = fromFile(data);
+          if (!parsed) throw mkErr('The sync file in your repo does not look like Roop data. Pick another file name or delete it.', true);
+          // an older format on GitHub gets rewritten in the readable one on this sync
+          return { data: parsed, sha: j.sha, old: data.format !== 2 };
         });
       });
     });
   }
   function ghPut(sha) {
-    var body = { message: 'sync ' + new Date().toISOString(), content: b64enc(JSON.stringify({ v: 1, entries: state.entries, body: state.body, settings: state.settings, st: state.st })) };
+    var body = { message: 'sync ' + new Date().toISOString(), content: b64enc(prettyFile(toFile(state))) };
     if (sha) body.sha = sha;
     return fetch(ghUrl(), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()), body: JSON.stringify(body) }).then(function (r) {
       if (r.status === 409 || r.status === 422) return 409;
@@ -786,7 +841,7 @@
         if (r.data) state = merge(state, r.data);
         var after = canon(state);
         if (after !== before) { persist(false); analyze(); render(); }
-        if (r.data && canon(r.data) === after) return 200;
+        if (r.data && !r.old && canon(r.data) === after) return 200;
         return ghPut(r.sha);
       }).then(function (code) {
         if (code === 409 && attempt++ < 2) return step();
@@ -1200,10 +1255,10 @@
 
     h += '<div class="h2">Private sync</div><div class="note" style="margin-top:0">Optional. Keeps a copy of your weights (<b>data.json</b>) and your logs (<b>logs.json</b>) in a <b>private</b> GitHub repo so your phone and laptop match, with no daily committing.</div>' +
       '<div class="list">' +
-      '<div class="li"><label for="y-o">GitHub username</label><input id="y-o" name="vim-gh-user" class="w3" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="your-name" value="' + esc(sync.owner) + '"></div>' +
-      '<div class="li"><label for="y-r">Private repo</label><input id="y-r" name="vim-gh-repo" class="w3" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="vim-data" value="' + esc(sync.repo) + '"></div>' +
+      '<div class="li"><label for="y-o">GitHub username</label><input id="y-o" name="roop-gh-user" class="w3" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="your-name" value="' + esc(sync.owner) + '"></div>' +
+      '<div class="li"><label for="y-r">Private repo</label><input id="y-r" name="roop-gh-repo" class="w3" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="roop-data" value="' + esc(sync.repo) + '"></div>' +
       '<div class="li"><label for="y-p">File</label><input id="y-p" class="w3" autocapitalize="off" autocomplete="off" value="' + esc(sync.path) + '"></div>' +
-      '<div class="li"><label for="y-t">Access token</label><input id="y-t" name="vim-gh-token" class="w3" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellcheck="false" placeholder="github_pat_..." value="' + esc(sync.token) + '"></div></div>' +
+      '<div class="li"><label for="y-t">Access token</label><input id="y-t" name="roop-gh-token" class="w3" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-form-type="other" spellcheck="false" placeholder="github_pat_..." value="' + esc(sync.token) + '"></div></div>' +
       '<div class="row-btns" style="margin-top:0"><button class="btn primary small" data-action="sync-on">' + (sync.on ? 'Save and sync now' : 'Connect and sync') + '</button>' + (sync.on ? '<button class="btn small" data-action="sync-off">Disconnect</button>' : '') + '</div>' +
       '<div id="sync-status" class="status ' + ui.cls + '">' + esc(ui.msg || (sync.on && sync.last ? 'Last synced ' + new Date(sync.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : (sync.on ? 'Connected' : 'Not connected'))) + '</div>' +
       '<div class="note">The token stays in this browser only. Use a fine-grained token limited to that one repo with Contents: read and write.</div>';

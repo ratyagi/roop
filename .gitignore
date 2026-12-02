@@ -2,6 +2,6 @@
 *.xlsx
 *.xls
 *.csv
-vim-backup*.json
+roop-backup*.json
 data.json
 node_modules/

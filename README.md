@@ -95,7 +95,7 @@ Pages redeploys in about a minute. Hard refresh once (or close and reopen the in
 - **Chart reading**: drag across the chart on a phone, hover on a laptop, or focus it and use the left and right arrow keys (Shift for a week at a time).
 - **Goal date**: 2,000 simulated futures. The window is the 10th to 90th percentile of when the trend first reaches your goal.
 - **How far to trust this**: back-test of 7 day forecasts on your own history against a "no change" guess.
-- **Weekday effect**: each reading minus its trend, grouped by weekday. Shown only when it is larger than noise.
+- **Weekday effect**: each reading minus its trend, grouped by weekday. The Insights card appears only when one weekday stands out from noise.
 - **Flat stretch**: trend moved less than 0.15 kg in 10 days.
 - **BMI**: WHO cut-offs, or Asia-Pacific cut-offs in Settings. It is a screen, not a diagnosis.
 - **Waist-to-height**: waist divided by height. Under 0.4 low, 0.4 to 0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high risk (NICE bands for adults).

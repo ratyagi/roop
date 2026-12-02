@@ -573,7 +573,7 @@
     return h + '</section>';
   }
   function bodyCard() {
-    var B = bodyStats(), lu = lenUnit(), recs = B.recs.slice().reverse(), shown = ui.showAllBody ? recs : recs.slice(0, 6);
+    var B = bodyStats(), lu = lenUnit(), recs = B.recs.slice().reverse(), shown = ui.showAllBody ? recs : recs.slice(0, 3);
     var h = '<div class="card"><h3>Waist and hip</h3><div class="sub">Waist-to-height (waist divided by height) and waist-to-hip (waist divided by hip) say more about where weight sits than BMI does. Both are screening numbers, not a diagnosis.</div>';
     if (B.whtr || B.whr) h += '<div class="chips" style="margin-top:10px">' + (B.whtr ? '<span class="chip num">Waist-to-height ' + B.whtr.value.toFixed(3) + '</span>' : '') + (B.whr ? '<span class="chip num">Waist-to-hip ' + B.whr.value.toFixed(3) + '</span>' : '') + '</div>';
     if (B.recs.length > 1 && B.recs[0].w && B.waist) {
@@ -587,7 +587,7 @@
         var rt = r.w && state.settings.heightCm ? ' · ' + (r.w / state.settings.heightCm).toFixed(3) : '';
         return '<button class="li" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="r num">' + bits.join(', ') + ' ' + lu + rt + ' &rsaquo;</span></button>';
       }).join('') + '</div>';
-      if (recs.length > 6 && !ui.showAllBody) h += '<div class="row-btns"><button class="btn small" data-action="showallbody">Show all ' + recs.length + '</button></div>';
+      if (recs.length > 3) h += '<div class="row-btns"><button class="btn small" data-action="showallbody" aria-expanded="' + !!ui.showAllBody + '">' + (ui.showAllBody ? 'Show fewer' : 'Show all ' + recs.length) + '</button></div>';
     }
     return h + '</div>';
   }
@@ -1019,11 +1019,11 @@
         slot('pc', paceBuilder(200)) + '</div>';
     }
     h += bodyCard();
-    var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 14);
+    var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 3);
     h += '<div class="h2">Readings (' + ents.length + ')</div><div class="list">' + shown.map(function (x) {
       return '<button class="li" data-action="edit" data-date="' + x.d + '" aria-label="Edit reading from ' + fdate(x.d, true) + '"><span>' + fdate(x.d, true) + '</span><span class="r num">' + fw(x.kg) + ' ' + u + ' &rsaquo;</span></button>';
     }).join('') + '</div>';
-    if (ents.length > 14 && !ui.showAll) h += '<div class="row-btns"><button class="btn small" data-action="showall">Show all ' + ents.length + '</button></div>';
+    if (ents.length > 3) h += '<div class="row-btns"><button class="btn small" data-action="showall" aria-expanded="' + !!ui.showAll + '">' + (ui.showAll ? 'Show fewer' : 'Show all ' + ents.length) + '</button></div>';
     return h;
   }
 
@@ -1082,27 +1082,20 @@
     rel += '</div>';
     cards += rel;
 
-    // weekday
-    var wd = '<div class="card c-6"><h3>Day of week</h3>';
-    if (!A.weekday) wd += '<div class="sub">Needs about 4 weeks of readings.</div>';
-    else {
-      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], order = [1, 2, 3, 4, 5, 6, 0];
-      if (A.weekdaySig.length) { var t = A.weekdaySig[0]; wd += '<div class="lead">' + names[t.dow] + ' readings run ' + dsp(Math.abs(t.mean)).toFixed(1) + ' ' + u + (t.mean > 0 ? ' higher' : ' lower') + ' than your trend.</div>'; }
-      else wd += '<div class="lead">No clear weekday pattern.</div>';
-      if (!A.weekdaySig.length) wd += '<div class="sub">Day to day differences are smaller than normal scale noise, so no weekday pattern is shown.</div>';
-      else {
+    // weekday: shown only when one weekday reliably runs above or below the trend
+    var hasWd = !!(A.weekday && A.weekdaySig.length);
+    if (hasWd) {
+      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], order = [1, 2, 3, 4, 5, 6, 0], t = A.weekdaySig[0];
       var mx = Math.max(0.3, Math.max.apply(null, A.weekday.map(function (x) { return Math.abs(x.mean); })));
-      wd += '<div class="wd">' + order.map(function (i) {
-        var x = A.weekday[i], pct = Math.min(100, Math.abs(x.mean) / mx * 100), col = !A.weekdaySig.length ? 'var(--card3)' : x.mean >= 0 ? 'var(--orange)' : 'var(--cyan)';
-        return '<div class="col"><div class="up">' + (x.mean > 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="dn">' + (x.mean < 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="lab">' + names[i] + '</div></div>';
-      }).join('') + '</div><div class="sub" style="margin-top:6px">Reading minus trend, by weekday. Under about ' + dsp(0.2).toFixed(1) + ' ' + u + ' is mostly noise.</div>';
-      }
+      cards += '<div class="card c-6"><h3>Day of week</h3><div class="lead">' + names[t.dow] + ' readings run ' + dsp(Math.abs(t.mean)).toFixed(1) + ' ' + u + (t.mean > 0 ? ' higher' : ' lower') + ' than your trend.</div>' +
+        '<div class="wd">' + order.map(function (i) {
+          var x = A.weekday[i], pct = Math.min(100, Math.abs(x.mean) / mx * 100), col = x.mean >= 0 ? 'var(--orange)' : 'var(--cyan)';
+          return '<div class="col"><div class="up">' + (x.mean > 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="dn">' + (x.mean < 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="lab">' + names[i] + '</div></div>';
+        }).join('') + '</div><div class="sub" style="margin-top:6px">Reading minus trend, by weekday. Under about ' + dsp(0.2).toFixed(1) + ' ' + u + ' is mostly noise.</div></div>';
     }
-    wd += '</div>';
-    cards += wd;
 
     // flat stretch
-    var fl = '<div class="card c-6"><h3>Flat stretches</h3>';
+    var fl = '<div class="card ' + (hasWd ? 'c-6' : 'c-12') + '"><h3>Flat stretches</h3>';
     if (!A.stall) fl += '<div class="sub">' + (A.maintain ? 'Not used while keeping steady.' : 'Needs about 3 weeks of readings.') + '</div>';
     else if (A.stall.now && A.stall.change10 > 0.15) fl += '<div class="lead">Your trend has gone up ' + dsp(A.stall.change10).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Rises like this are usually water, salt or a few heavier days, not fat. Keep logging and look at the trend over a few weeks.</div>';
     else if (A.stall.now) fl += '<div class="lead">Your trend has moved only ' + dsp(Math.abs(A.stall.change10)).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Short flat spells are common and often water. Keep logging so the trend can show what happens next.</div>';
@@ -1655,11 +1648,11 @@
     else if (a === 'sheet-weight') { closeSheet(); openLog(); }
     else if (a === 'sheet-body') { closeSheet(); openBody(); }
     else if (a === 'body') openBody(t.dataset.date);
-    else if (a === 'showallbody') { ui.showAllBody = true; render(); }
+    else if (a === 'showallbody') { ui.showAllBody = !ui.showAllBody; render(); }
     else if (a === 'fc') { ui.fc = !ui.fc; ui.fresh = ui.fc; render(); }
     else if (a === 'edit') openLog(t.dataset.date);
     else if (a === 'del') deleteEntry(t.dataset.date);
-    else if (a === 'showall') { ui.showAll = true; render(); }
+    else if (a === 'showall') { ui.showAll = !ui.showAll; render(); }
     else if (a === 'pick-import') $('#file-import').click();
     else if (a === 'pick-restore') $('#file-restore').click();
     else if (a === 'export-csv') exportCSV();

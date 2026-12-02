@@ -8,17 +8,18 @@
   var DEFAULTS = { unit: 'kg', hunit: 'cm', heightCm: null, goalKg: null, goalDate: '', mode: 'lose', bandKg: 1, bmiScale: 'who', whrCut: '0.85' };
   var DEMO = location.hash === '#demo';
   var THEMES = {
-    dark: { name: 'Dark', meta: '#0B1220', swatch: ['#0B1220', '#18253D', '#7AA2FF', '#EEF2F9'],
-      chart: { a: '#EEF2F9', b: '#7AA2FF', c: '#A9B6CC', o: '#FFB84D', grid: 'rgba(255,255,255,.09)', mute: '#8393AD', line2: '#22334F', bg: '#111B2E', fg: '#EEF2F9' } },
-    light: { name: 'Light', meta: '#F2F5FA', swatch: ['#F2F5FA', '#DFE6F1', '#2F5BDB', '#0F1A2B'],
-      chart: { a: '#0F1A2B', b: '#2F5BDB', c: '#4A5A73', o: '#A15C00', grid: 'rgba(15,26,43,.10)', mute: '#66758D', line2: '#DFE6F1', bg: '#FFFFFF', fg: '#0F1A2B' } }
+    light: { name: 'Day', meta: '#F6EEE2', swatch: ['#F6EEE2', '#F0E6D8', '#AA3355', '#2B1E1E'],
+      chart: { a: '#2B1E1E', b: '#AA3355', c: '#6B5552', o: '#8F5400', grid: 'rgba(74,44,42,.10)', mute: '#735C58', line2: '#E6D9C8', bg: '#FBF5EC', fg: '#2B1E1E' } },
+    dark: { name: 'Evening', meta: '#161B2E', swatch: ['#161B2E', '#262E4D', '#F08AA4', '#F3E9DC'],
+      chart: { a: '#F3E9DC', b: '#F08AA4', c: '#C9BDB0', o: '#F5C26B', grid: 'rgba(243,233,220,.10)', mute: '#ADA195', line2: '#313A5C', bg: '#1E2540', fg: '#F3E9DC' } }
   };
-  var theme = 'dark';
-  try { var tt = localStorage.getItem('wt.theme'); if (THEMES[tt]) theme = tt; } catch (e) { /* ignore */ }
+  // New key, so everyone starts on Day after the rebrand; the old key is left alone.
+  var THEME_KEY = 'roop.theme', theme = 'light';
+  try { var tt = localStorage.getItem(THEME_KEY); if (THEMES[tt]) theme = tt; } catch (e) { /* ignore */ }
   function applyTheme(t) {
-    theme = THEMES[t] ? t : 'dark';
+    theme = THEMES[t] ? t : 'light';
     document.documentElement.setAttribute('data-theme', theme);
-    try { localStorage.setItem('wt.theme', theme); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', THEMES[theme].meta);
     var cs = document.querySelector('meta[name=color-scheme]'); if (cs) cs.setAttribute('content', theme);
     window.Charts.setTheme(THEMES[theme].chart);
@@ -147,6 +148,13 @@
     return '<div class="seg sheet-tabs" role="group" aria-label="What to log"><button data-action="sheet-weight" class="' + (cur === 'weight' ? 'on' : '') + '" aria-pressed="' + (cur === 'weight') + '">Weight</button>' +
       '<button data-action="sheet-body" class="' + (cur === 'body' ? 'on' : '') + '" aria-pressed="' + (cur === 'body') + '">Waist and hip</button></div>';
   }
+  // Rare actions that change a lot of data get a short, visible pause so the confirmation reads as real.
+  function slowGo(btn, busy, fn) {
+    if (btn.disabled) return;
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = busy;
+    setTimeout(fn, reduceMotion() ? 0 : 650);
+  }
+  function reduceMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function openLog(date) {
     var today = S.localToday(); date = date || today;
     var A = lastA || analyze(), hasData = A.series && A.series.length;
@@ -442,7 +450,7 @@
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Weight');
     XLSX.writeFile(wb, 'weight.xlsx');
   }
-  function backup() { DOWNLOAD('vim-backup.json', 'application/json', JSON.stringify({ v: 1, entries: state.entries, body: state.body, settings: state.settings, st: state.st, logs: liveLogs().sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }, null, 1)); }
+  function backup() { DOWNLOAD('roop-backup.json', 'application/json', JSON.stringify({ v: 1, entries: state.entries, body: state.body, settings: state.settings, st: state.st, logs: liveLogs().sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }, null, 1)); }
   function restoreBackup(file) {
     var r = new FileReader();
     r.onload = function () {
@@ -453,6 +461,13 @@
       lmap = cleanLogs(lmap); var lkeys = Object.keys(lmap).filter(function (k) { return !lmap[k].deleted; });
       var bmap = cleanBody(j.body), bkeys = Object.keys(bmap).filter(function (k) { return !bmap[k].del; });
       if (!keys.length && !lkeys.length && !bkeys.length) { toast('That backup has no readings in it'); return; }
+      var parts = [plural(keys.length, 'reading')]; if (bkeys.length) parts.push(plural(bkeys.length, 'measurement')); if (lkeys.length) parts.push(plural(lkeys.length, 'log'));
+      openSheet('<h2>Restore this backup?</h2><div class="sub">It has ' + parts.join(', ') + (j.settings ? ', and your settings' : '') + '. Where a date is in both, the backup wins, even over newer readings here. Nothing else is removed.</div>' +
+        '<div class="row-btns"><button class="btn primary" id="rs-go">Restore</button><button class="btn" id="rs-no">Cancel</button></div>', function (el) {
+        $('#rs-no', el).addEventListener('click', closeSheet);
+        $('#rs-go', el).addEventListener('click', function () { slowGo(this, 'Restoring…', function () { closeSheet(); apply(); }); });
+      });
+      function apply() {
       // Restoring is an explicit choice, so the backup wins over anything newer here (including an erase).
       var now = Date.now(), added = 0, changed = 0;
       keys.forEach(function (k) {
@@ -465,6 +480,7 @@
       lkeys.forEach(function (k) { logs.entries[k] = Object.assign({}, lmap[k], { updated: now }); });
       persist(); if (lkeys.length) persistLogs(); analyze(); render();
       toast('Restored ' + plural(keys.length, 'reading') + (added || changed ? ' (' + added + ' added, ' + changed + ' changed)' : '') + (lkeys.length ? ' and ' + plural(lkeys.length, 'log') : '') + (bkeys.length ? ', ' + plural(bkeys.length, 'measurement') : ''));
+      }
     };
     r.readAsText(file);
   }
@@ -503,6 +519,12 @@
     return v > cut ? { label: 'Above the ' + cut.toFixed(2) + ' cut-off', cls: 'orange' } : { label: 'Under the ' + cut.toFixed(2) + ' cut-off', cls: 'green' };
   }
   function pct01(v, lo, hi) { return clamp((v - lo) / (hi - lo) * 100, 0, 100).toFixed(1); }
+  // A gauge mark slides from where it was to where it is now, but only when its value changed.
+  var gaugeWas = {};
+  function gmove(key, pct) {
+    var was = gaugeWas[key]; gaugeWas[key] = pct;
+    return was !== undefined && was !== pct ? ' move" style="--from:' + was + '%;left:' + pct + '%' : '" style="left:' + pct + '%';
+  }
   // Body card on Today: three expandable rows, each with a band gauge.
   function bodyPanel(A) {
     var B = bodyStats(), lu = lenUnit(), hc = state.settings.heightCm, open = ui.bopen;
@@ -524,7 +546,7 @@
       var hist = B.recs.filter(function (r) { return r.w; }).slice(-5).reverse();
       wMore += '<div class="bhist"><b>History</b>' + hist.map(function (r) { return '<button class="bh-row" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="num">' + fl(r.w) + ' ' + lu + ', ' + (r.w / hc).toFixed(3) + '</span></button>'; }).join('') + '</div>';
       h += row('whtr', 'Waist-to-height', B.whtr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:25%;width:25%"></i><i class="tick" style="left:50%"></i><i class="dot ' + b.cls + '" style="left:' + pct01(B.whtr.value, 0.3, 0.7) + '%"></i></span>' +
+        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:25%;width:25%"></i><i class="tick" style="left:50%"></i><i class="dot ' + b.cls + gmove('whtr', pct01(B.whtr.value, 0.3, 0.7)) + '"></i></span>' +
         '<span class="gscale" aria-hidden="true"><i style="left:0">0.3</i><i style="left:25%">0.4</i><i style="left:50%">0.5</i><i style="left:100%">0.7</i></span>',
         '<b class="' + b.cls + '">' + b.label + '.</b> Waist ' + fl(B.waist.w) + ' ' + lu + ' is ' + toLen(Math.abs(over)).toFixed(2) + ' ' + lu + (over > 0 ? ' over' : ' under') + ' half your height (' + toLen(B.whtr.half).toFixed(2) + ' ' + lu + ').', wMore);
     } else {
@@ -539,7 +561,7 @@
     if (B.whr) {
       var c = whrBand(B.whr.value), rec = B.recs.filter(function (r) { return r.d === B.whr.d; })[0];
       h += row('whr', 'Waist-to-hip', B.whr.value.toFixed(3),
-        '<span class="gauge" aria-hidden="true"><i class="zone" style="left:0;width:' + cp + '%"></i><i class="tick" style="left:' + cp + '%"></i><i class="dot ' + c.cls + '" style="left:' + pct01(B.whr.value, 0.6, 1.0) + '%"></i></span>' +
+        '<span class="gauge" aria-hidden="true"><i class="zone' + (gaugeWas.cut !== undefined && gaugeWas.cut !== cp ? ' grow" style="--fromw:' + gaugeWas.cut + '%;' : '" style="') + 'left:0;width:' + cp + '%"></i><i class="tick' + gmove('cut', cp) + '"></i><i class="dot ' + c.cls + gmove('whr', pct01(B.whr.value, 0.6, 1.0)) + '"></i></span>' +
         '<span class="gscale" aria-hidden="true"><i style="left:0">0.6</i><i style="left:' + cp + '%">' + cut.toFixed(2) + '</i><i style="left:100%">1.0</i></span>',
         '<b class="' + c.cls + '">' + c.label + '.</b> Waist ' + fl(rec.w) + ' ' + lu + ' over hip ' + fl(rec.h) + ' ' + lu + (B.whr.d !== B.waist.d ? ', from ' + fdate(B.whr.d) : '') + '.', hMore);
     } else {
@@ -552,7 +574,7 @@
     return h + '</section>';
   }
   function bodyCard() {
-    var B = bodyStats(), lu = lenUnit(), recs = B.recs.slice().reverse(), shown = ui.showAllBody ? recs : recs.slice(0, 6);
+    var B = bodyStats(), lu = lenUnit(), recs = B.recs.slice().reverse(), shown = ui.showAllBody ? recs : recs.slice(0, 3);
     var h = '<div class="card"><h3>Waist and hip</h3><div class="sub">Waist-to-height (waist divided by height) and waist-to-hip (waist divided by hip) say more about where weight sits than BMI does. Both are screening numbers, not a diagnosis.</div>';
     if (B.whtr || B.whr) h += '<div class="chips" style="margin-top:10px">' + (B.whtr ? '<span class="chip num">Waist-to-height ' + B.whtr.value.toFixed(3) + '</span>' : '') + (B.whr ? '<span class="chip num">Waist-to-hip ' + B.whr.value.toFixed(3) + '</span>' : '') + '</div>';
     if (B.recs.length > 1 && B.recs[0].w && B.waist) {
@@ -566,7 +588,7 @@
         var rt = r.w && state.settings.heightCm ? ' · ' + (r.w / state.settings.heightCm).toFixed(3) : '';
         return '<button class="li" data-action="body" data-date="' + r.d + '" aria-label="Edit measurements from ' + fdate(r.d, true) + '"><span>' + fdate(r.d, true) + '</span><span class="r num">' + bits.join(', ') + ' ' + lu + rt + ' &rsaquo;</span></button>';
       }).join('') + '</div>';
-      if (recs.length > 6 && !ui.showAllBody) h += '<div class="row-btns"><button class="btn small" data-action="showallbody">Show all ' + recs.length + '</button></div>';
+      if (recs.length > 3) h += '<div class="row-btns"><button class="btn small" data-action="showallbody" aria-expanded="' + !!ui.showAllBody + '">' + (ui.showAllBody ? 'Show fewer' : 'Show all ' + recs.length) + '</button></div>';
     }
     return h + '</div>';
   }
@@ -705,7 +727,7 @@
           var data;
           if (!text.trim()) data = { entries: {} };
           else { try { data = JSON.parse(text); } catch (e) { throw mkErr('The sync file in your repo is not valid. Open it on GitHub and fix or delete it, then sync again.', true); } }
-          if (!data || typeof data.entries !== 'object') throw mkErr('The sync file in your repo does not look like Vim data. Pick another file name or delete it.', true);
+          if (!data || typeof data.entries !== 'object') throw mkErr('The sync file in your repo does not look like Roop data. Pick another file name or delete it.', true);
           return { data: { entries: clean(data.entries), body: cleanBody(data.body), settings: data.settings || {}, st: data.st || 0 }, sha: j.sha };
         });
       });
@@ -847,6 +869,8 @@
       el.innerHTML = b(W); changed = true;
     });
     if (changed) C.bind(v);
+    if (changed && ui.fresh) { $$('.cslot', v).forEach(function (el) { el.classList.add('fresh'); }); }
+    ui.fresh = false;
   }
 
   function rangeControls() {
@@ -883,10 +907,10 @@
   function header(title, toggle) {
     if (inProgress) return '';
     var d = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-    return '<div class="head"><div><div class="date">' + d + '</div><h1>' + title + '</h1></div><div class="head-r">' + chipHtml() +
-      (toggle ? '<button class="iconbtn" data-action="theme-toggle" aria-label="Switch to ' + (theme === 'dark' ? 'light' : 'dark') + ' theme">' + (theme === 'dark'
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>') + '</button>' : '') + '</div></div>' + (DEMO ? '<div class="warn" style="margin-bottom:14px">Demo data. Nothing here is saved.</div>' : '');
+    return '<div class="head"><div><div class="date">' + d + '</div><h1' + (toggle ? ' class="greet"' : '') + '>' + title + '</h1></div><div class="head-r">' + chipHtml() +
+      (toggle ? '<div class="daynight" role="group" aria-label="Theme">' + ['light', 'dark'].map(function (k) {
+        return '<button data-theme-pick="' + k + '" class="' + (k === theme ? 'on' : '') + '" aria-pressed="' + (k === theme) + '" aria-label="' + THEMES[k].name + '">' + scene(k) + '</button>';
+      }).join('') + '</div>' : '') + '</div></div>' + (DEMO ? '<div class="warn" style="margin-bottom:14px">Demo data. Nothing here is saved.</div>' : '');
   }
   function emptyState(title) {
     return header(title) + '<div class="card empty"><svg class="empty-art" viewBox="0 0 120 64" aria-hidden="true"><path d="M6 14 C 30 18, 44 30, 62 34 S 96 44, 114 48" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/><line x1="6" x2="114" y1="52" y2="52" stroke="var(--text2)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>' +
@@ -902,15 +926,15 @@
   // "On pace" compares the recent trend pace with the weekly target (from the goal date, or 0.5% of body weight a week).
   function paceStatus(A) {
     if (A.maintain || !A.goalKg || A.goalAbove) return null;
-    if (A.reached) return { cls: 'good', label: 'At goal', note: 'Your trend is at or below ' + fw(A.goalKg) + ' ' + unit() + '.' };
+    if (A.reached) return { cls: 'good', label: 'You made it', note: 'Your trend is at or below ' + fw(A.goalKg) + ' ' + unit() + '.' };
     if (!A.rate) return { cls: 'neutral', label: 'Pace not known yet', note: 'Needs 7 readings.' };
     var r = A.rate.lossPerWeek, t = A.paceTarget.kgPerWeek, u = unit();
     var note = dsp(Math.max(0, r)).toFixed(2) + ' vs ' + dsp(t).toFixed(2) + ' ' + u + ' target per week' + (A.paceTarget.source === 'date' ? ' (from your target date)' : '');
     if (A.rate.se80 > t * 0.75 && r > 0.05) note += '. Still uncertain: give it a few more readings.';
-    if (r >= t * 0.9) return { cls: 'good', label: 'On pace', note: note };
-    if (r > 0.05) return { cls: 'warn', label: 'Slower than target', note: note };
-    if (r > -0.1) return { cls: 'warn', label: 'Flat', note: 'Trend has barely moved lately. Short flat spells are common and often water.' };
-    return { cls: 'bad', label: 'Trending up', note: 'Trend is up ' + dsp(-r).toFixed(2) + ' ' + u + ' a week. Rises are often water or salt; watch the trend over a few weeks.' };
+    if (r >= t * 0.9) return { cls: 'good', label: 'Nice and steady', note: note };
+    if (r > 0.05) return { cls: 'warn', label: 'A little slower than planned', note: note + '. Still moving the right way.' };
+    if (r > -0.1) return { cls: 'warn', label: 'Holding steady', note: 'Your trend has barely moved lately. Short flat spells are common and often water.' };
+    return { cls: 'warn', label: 'Up a little for now', note: 'Trend is up ' + dsp(-r).toFixed(2) + ' ' + u + ' a week. That is often water or salt; the next few weeks tell the real story.' };
   }
   function weekData(A) {
     var tn = S.dayNum(S.localToday()), days = [], n = 0;
@@ -975,15 +999,38 @@
     }
     return h + '</section>';
   }
+  // Day and Evening scenes for the theme picker. Fixed colours on purpose: they are pictures, not UI.
+  var sceneN = 0;
+  function scene(kind) {
+    var id = 'sc' + (++sceneN);
+    var cloud = function (x, y, s, c) { return '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M4 20h30a8 8 0 0 0 0-16 11 11 0 0 0-20-3A9 9 0 0 0 4 20z" fill="' + c + '"/>'; };
+    if (kind === 'light') return '<svg viewBox="0 0 100 100" aria-hidden="true" class="scene"><circle cx="50" cy="50" r="46" fill="#F9DC9A"/><circle cx="50" cy="50" r="33" fill="#F3A35F"/>' +
+      '<circle cx="50" cy="50" r="33" fill="#E8758A" opacity=".18"/><path d="M33 40a19 19 0 0 1 14-12" fill="none" stroke="#FFF4E2" stroke-width="4" stroke-linecap="round" opacity=".7"/>' +
+      cloud(8, 10, 0.75, '#FFF8EE') + cloud(52, 66, 1, '#FFF8EE') + '</svg>';
+    return '<svg viewBox="0 0 100 100" aria-hidden="true" class="scene"><defs><mask id="' + id + '"><rect width="100" height="100" fill="#fff"/><circle cx="60" cy="40" r="24" fill="#000"/></mask></defs>' +
+      '<circle cx="50" cy="50" r="46" fill="#2B2F5E"/><circle cx="48" cy="52" r="29" fill="#C7B3E6" mask="url(#' + id + ')"/>' +
+      '<path d="M74 22l2.4 6.6L83 31l-6.6 2.4L74 40l-2.4-6.6L65 31l6.6-2.4z" fill="#F5C26B"/><circle cx="82" cy="50" r="2.2" fill="#F3E9DC"/><circle cx="26" cy="26" r="1.8" fill="#F3E9DC"/>' +
+      cloud(30, 70, 1, '#F3E9DC') + '</svg>';
+  }
+  function greeting() {
+    var hr = new Date().getHours();
+    return hr < 5 ? 'Good evening' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  }
+  // One clear next step: log today, or a quiet note that today is done.
+  function nextStep(A) {
+    var t = S.localToday(), kg = entryKg(t), u = unit();
+    if (kg !== null) return '<div class="donechip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Logged today, ' + fw(kg) + ' ' + u + '</div>';
+    return '<div class="nextstep"><p>Step on the scale when you are ready.<span>Same time each day keeps the trend honest.</span></p><button class="btn primary" data-action="log">Log today\'s weight</button></div>';
+  }
   function viewSummary(A) {
     if (!A.series || !A.series.length) return emptyState('Today');
-    var u = unit(), goal = A.goalKg, h = header('Today', true), warns = '';
+    var u = unit(), goal = A.goalKg, h = header(greeting(), true), warns = '';
     if (A.goalAbove) warns += '<div class="warn" style="margin-bottom:14px">Your goal of ' + fw(goal) + ' ' + u + ' is higher than where you started (' + fw(Math.max(A.startKg, A.firstRawKg)) + ' ' + u + '). Change the goal in Settings, or <button class="linkbtn" data-action="to-maintain">keep your weight steady</button>.</div>';
     else if (A.reached && !A.maintain && goal) warns += '<div class="info" style="margin-bottom:14px">Your trend is at or below your goal. <button class="linkbtn" data-action="to-maintain">Keep it steady</button> or <button class="linkbtn" data-tab="settings">set a new goal</button>.</div>';
     if (!A.maintain && A.paceTarget.tooFast && A.paceTarget.source === 'date') warns += '<div class="warn" style="margin-bottom:14px">Your target date needs ' + dsp(A.paceTarget.kgPerWeek).toFixed(2) + ' ' + u + ' per week, above the 1% of body weight per week usually treated as an upper limit. A later date in Settings is safer.</div>';
     if (A.thin) warns += '<div class="info" style="margin-bottom:14px">Trend, pace and forecast switch on after 7 readings. You have ' + A.realCount + '.</div>';
     if (A.daysSinceLast >= 4) warns += '<div class="info" style="margin-bottom:14px">Last reading was ' + A.daysSinceLast + ' days ago. One reading is enough to get back on track.</div>';
-    return h + warns + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + weekCard(A) + bodyPanel(A) + '</div></div>';
+    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + weekCard(A) + bodyPanel(A) + '</div></div>';
   }
 
   function viewTrends(A) {
@@ -996,11 +1043,11 @@
         slot('pc', paceBuilder(200)) + '</div>';
     }
     h += bodyCard();
-    var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 14);
+    var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 3);
     h += '<div class="h2">Readings (' + ents.length + ')</div><div class="list">' + shown.map(function (x) {
       return '<button class="li" data-action="edit" data-date="' + x.d + '" aria-label="Edit reading from ' + fdate(x.d, true) + '"><span>' + fdate(x.d, true) + '</span><span class="r num">' + fw(x.kg) + ' ' + u + ' &rsaquo;</span></button>';
     }).join('') + '</div>';
-    if (ents.length > 14 && !ui.showAll) h += '<div class="row-btns"><button class="btn small" data-action="showall">Show all ' + ents.length + '</button></div>';
+    if (ents.length > 3) h += '<div class="row-btns"><button class="btn small" data-action="showall" aria-expanded="' + !!ui.showAll + '">' + (ui.showAll ? 'Show fewer' : 'Show all ' + ents.length) + '</button></div>';
     return h;
   }
 
@@ -1059,27 +1106,20 @@
     rel += '</div>';
     cards += rel;
 
-    // weekday
-    var wd = '<div class="card c-6"><h3>Day of week</h3>';
-    if (!A.weekday) wd += '<div class="sub">Needs about 4 weeks of readings.</div>';
-    else {
-      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], order = [1, 2, 3, 4, 5, 6, 0];
-      if (A.weekdaySig.length) { var t = A.weekdaySig[0]; wd += '<div class="lead">' + names[t.dow] + ' readings run ' + dsp(Math.abs(t.mean)).toFixed(1) + ' ' + u + (t.mean > 0 ? ' higher' : ' lower') + ' than your trend.</div>'; }
-      else wd += '<div class="lead">No clear weekday pattern.</div>';
-      if (!A.weekdaySig.length) wd += '<div class="sub">Day to day differences are smaller than normal scale noise, so no weekday pattern is shown.</div>';
-      else {
+    // weekday: shown only when one weekday reliably runs above or below the trend
+    var hasWd = !!(A.weekday && A.weekdaySig.length);
+    if (hasWd) {
+      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], order = [1, 2, 3, 4, 5, 6, 0], t = A.weekdaySig[0];
       var mx = Math.max(0.3, Math.max.apply(null, A.weekday.map(function (x) { return Math.abs(x.mean); })));
-      wd += '<div class="wd">' + order.map(function (i) {
-        var x = A.weekday[i], pct = Math.min(100, Math.abs(x.mean) / mx * 100), col = !A.weekdaySig.length ? 'var(--card3)' : x.mean >= 0 ? 'var(--orange)' : 'var(--cyan)';
-        return '<div class="col"><div class="up">' + (x.mean > 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="dn">' + (x.mean < 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="lab">' + names[i] + '</div></div>';
-      }).join('') + '</div><div class="sub" style="margin-top:6px">Reading minus trend, by weekday. Under about ' + dsp(0.2).toFixed(1) + ' ' + u + ' is mostly noise.</div>';
-      }
+      cards += '<div class="card c-6"><h3>Day of week</h3><div class="lead">' + names[t.dow] + ' readings run ' + dsp(Math.abs(t.mean)).toFixed(1) + ' ' + u + (t.mean > 0 ? ' higher' : ' lower') + ' than your trend.</div>' +
+        '<div class="wd">' + order.map(function (i) {
+          var x = A.weekday[i], pct = Math.min(100, Math.abs(x.mean) / mx * 100), col = x.mean >= 0 ? 'var(--orange)' : 'var(--cyan)';
+          return '<div class="col"><div class="up">' + (x.mean > 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="dn">' + (x.mean < 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="lab">' + names[i] + '</div></div>';
+        }).join('') + '</div><div class="sub" style="margin-top:6px">Reading minus trend, by weekday. Under about ' + dsp(0.2).toFixed(1) + ' ' + u + ' is mostly noise.</div></div>';
     }
-    wd += '</div>';
-    cards += wd;
 
     // flat stretch
-    var fl = '<div class="card c-6"><h3>Flat stretches</h3>';
+    var fl = '<div class="card ' + (hasWd ? 'c-6' : 'c-12') + '"><h3>Flat stretches</h3>';
     if (!A.stall) fl += '<div class="sub">' + (A.maintain ? 'Not used while keeping steady.' : 'Needs about 3 weeks of readings.') + '</div>';
     else if (A.stall.now && A.stall.change10 > 0.15) fl += '<div class="lead">Your trend has gone up ' + dsp(A.stall.change10).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Rises like this are usually water, salt or a few heavier days, not fat. Keep logging and look at the trend over a few weeks.</div>';
     else if (A.stall.now) fl += '<div class="lead">Your trend has moved only ' + dsp(Math.abs(A.stall.change10)).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Short flat spells are common and often water. Keep logging so the trend can show what happens next.</div>';
@@ -1130,9 +1170,9 @@
       '<div class="note">Import looks for a Date column and a Weight column and merges by date, so you can re-import an updated sheet any time.</div>';
     h += '</div><div class="c-6">';
 
-    h += '<div class="h2" style="margin-top:6px">Appearance</div><div class="themes">' + ['dark', 'light'].map(function (k) {
+    h += '<div class="h2" style="margin-top:6px">Appearance</div><div class="themes">' + ['light', 'dark'].map(function (k) {
       var T = THEMES[k];
-      return '<button class="theme-opt' + (k === theme ? ' on' : '') + '" data-theme-pick="' + k + '" aria-pressed="' + (k === theme) + '"><span class="sw">' + T.swatch.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' + T.name + '</button>';
+      return '<button class="theme-opt' + (k === theme ? ' on' : '') + '" data-theme-pick="' + k + '" aria-pressed="' + (k === theme) + '">' + scene(k) + '<span>' + T.name + '</span><small>' + (k === 'light' ? 'Warm and bright' : 'Easy on the eyes at night') + '</small></button>';
     }).join('') + '</div>';
 
     h += '<div class="h2">Private sync</div><div class="note" style="margin-top:0">Optional. Keeps a copy of your weights (<b>data.json</b>) and your logs (<b>logs.json</b>) in a <b>private</b> GitHub repo so your phone and laptop match, with no daily committing.</div>' +
@@ -1541,7 +1581,7 @@
           var list = [];
           if (text.trim()) {
             try { list = JSON.parse(text); } catch (e) { throw mkErr('logs.json in your repo is not valid. Open it on GitHub and fix or delete it, then sync again.', true); }
-            if (!Array.isArray(list)) throw mkErr('logs.json in your repo does not look like Vim logs. Rename or delete it.', true);
+            if (!Array.isArray(list)) throw mkErr('logs.json in your repo does not look like Roop logs. Rename or delete it.', true);
           }
           return { list: list, sha: j.sha };
         });
@@ -1618,10 +1658,10 @@
   function goTab(t) { if (t === 'trends' || t === 'insights') { ui.ptab = t; t = 'progress'; } ui.tab = t; ui.showAll = false; ui.showAllBody = false; ui.lshow = 20; render(); window.scrollTo(0, 0); var c = $('#content'); if (c) c.scrollTop = 0; }
   document.addEventListener('click', function (e) {
     var tb = e.target.closest('[data-toast]'); if (tb) { var fn = toastFn; $('#toast').classList.remove('show'); toastFn = null; if (fn) fn(); return; }
-    var tp = e.target.closest('[data-theme-pick]'); if (tp) { applyTheme(tp.dataset.themePick); render(); return; }
+    var tp = e.target.closest('[data-theme-pick]'); if (tp) { var pk = tp.dataset.themePick; applyTheme(pk); render(); var again2 = $('.daynight [data-theme-pick="' + pk + '"]') || $('.theme-opt[data-theme-pick="' + pk + '"]'); if (again2) again2.focus({ preventScroll: true }); return; }
     var t = e.target.closest('[data-action],[data-tab],[data-range]'); if (!t) return;
     if (t.dataset.tab) { goTab(t.dataset.tab); return; }
-    if (t.dataset.range) { ui.range = t.dataset.range; render(); return; }
+    if (t.dataset.range) { ui.range = t.dataset.range; ui.fresh = true; render(); return; }
     var a = t.dataset.action;
     if (a === 'log') openLog();
     else if (a === 'rd') { ui.rd = !ui.rd; render(); }
@@ -1632,11 +1672,11 @@
     else if (a === 'sheet-weight') { closeSheet(); openLog(); }
     else if (a === 'sheet-body') { closeSheet(); openBody(); }
     else if (a === 'body') openBody(t.dataset.date);
-    else if (a === 'showallbody') { ui.showAllBody = true; render(); }
-    else if (a === 'fc') { ui.fc = !ui.fc; render(); }
+    else if (a === 'showallbody') { ui.showAllBody = !ui.showAllBody; render(); }
+    else if (a === 'fc') { ui.fc = !ui.fc; ui.fresh = ui.fc; render(); }
     else if (a === 'edit') openLog(t.dataset.date);
     else if (a === 'del') deleteEntry(t.dataset.date);
-    else if (a === 'showall') { ui.showAll = true; render(); }
+    else if (a === 'showall') { ui.showAll = !ui.showAll; render(); }
     else if (a === 'pick-import') $('#file-import').click();
     else if (a === 'pick-restore') $('#file-restore').click();
     else if (a === 'export-csv') exportCSV();
@@ -1650,11 +1690,11 @@
       openSheet('<h2>Erase all readings?</h2><div class="sub">This clears every weight reading and body measurement on this device, and the sync file in your repo is overwritten with an empty one. Older versions stay in the private repo git history until you delete the repo. A backup file first is a good idea.</div>' +
         '<div class="row-btns"><button class="btn danger" id="erase-go">Erase everything</button><button class="btn" id="erase-no">Cancel</button></div>', function (el) {
         $('#erase-no', el).addEventListener('click', closeSheet);
-        $('#erase-go', el).addEventListener('click', function () {
+        $('#erase-go', el).addEventListener('click', function () { slowGo(this, 'Erasing…', function () {
           var now = Date.now(); Object.keys(state.entries).forEach(function (k) { state.entries[k] = { kg: 0, t: now, del: true }; });
           Object.keys(state.body || {}).forEach(function (k) { state.body[k] = { w: null, h: null, t: now, del: true }; });
           persist(); closeSheet(); analyze(); render(); toast('All readings erased');
-        });
+        }); });
       });
     }
     else if (a === 'lg-day') { ui.ld = t.dataset.d; render(); }
@@ -1669,10 +1709,10 @@
       openSheet('<h2>Erase all logs?</h2><div class="sub">This clears every moment log, evening log and weekly review on this device. The next sync clears them in your repo too. Older versions stay in the private repo git history until you delete the repo.</div>' +
         '<div class="row-btns"><button class="btn danger" id="elog-go">Erase all logs</button><button class="btn" id="elog-no">Cancel</button></div>', function (el) {
         $('#elog-no', el).addEventListener('click', closeSheet);
-        $('#elog-go', el).addEventListener('click', function () {
+        $('#elog-go', el).addEventListener('click', function () { slowGo(this, 'Erasing…', function () {
           Object.keys(logs.entries).forEach(function (k) { logs.entries[k] = tombstone(logs.entries[k]); });
           persistLogs(); closeSheet(); render(); toast('All logs erased');
-        });
+        }); });
       });
     }
     else if (a === 'sync-on') saveSyncForm();

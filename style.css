@@ -531,3 +531,10 @@ input[type=range] { background: transparent; }
 :root[data-theme="dark"] .cday.way { color: #2A1520; }
 .cdetail { margin-top: 12px; background: var(--card2); border-radius: 16px; padding: 8px 14px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 @media (prefers-reduced-motion: reduce) { .cal-fill { animation: none; } }
+
+/* calories on Progress: two cards side by side when there is room, drawings kept at phone scale */
+.calrow { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; align-items: flex-start; }
+.calrow > .card { flex: 1 1 340px; min-width: 0; margin-bottom: 0; }
+.calweek { max-width: 420px; }
+.calrow .calgrid { max-width: 380px; }
+.calrow .cdetail { max-width: 380px; box-sizing: border-box; }

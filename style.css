@@ -512,7 +512,6 @@ input[type=range] { background: transparent; }
 .cal-foot { text-align: center; margin-top: 6px; min-height: 36px; }
 @keyframes cal-draw { from { stroke-dasharray: 0 400; } to { stroke-dasharray: 400 0; } }
 .cal-fill { animation: cal-draw .7s cubic-bezier(.16,1,.3,1); }
-.calweek { display: block; width: 100%; height: auto; margin-top: 10px; }
 .calnav { display: flex; gap: 6px; }
 .calnav .iconbtn { font-size: 22px; font-weight: 700; }
 .calnav .iconbtn:disabled { opacity: .35; cursor: default; }
@@ -534,19 +533,6 @@ input[type=range] { background: transparent; }
 /* calories on Progress */
 .calrow { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; align-items: stretch; }
 .calrow > .card { flex: 1 1 320px; min-width: 0; margin-bottom: 0; display: flex; flex-direction: column; }
-.cw { margin-top: 18px; }
-.cw-plot { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding-right: 44px; }
-.cw-col { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
-.cw-col.today span { color: var(--text); font-weight: 800; }
-.cw-slot { height: 130px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
-.cw-bar { display: block; width: 100%; max-width: 28px; border-radius: 8px; }
-.cw-bar.in { background: var(--good); } .cw-bar.over { background: var(--warn); } .cw-bar.way { background: var(--bad); }
-.cw-bar.none { height: 5px; background: var(--card3); } .cw-bar.fut { height: 5px; background: var(--card2); }
-.cw-lines { position: absolute; left: 0; right: 44px; top: 0; height: 130px; pointer-events: none; z-index: 1; }
-.cw-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--text); pointer-events: none; z-index: 1; }
-.cw-line.total { border-top: 1px dotted var(--text2); }
-.cw-line b { position: absolute; right: -44px; top: -8px; font-size: 11.5px; font-weight: 600; color: var(--text2); line-height: 1; }
-.cw-line.budget b { color: var(--text); font-weight: 700; }
 .cal-mhead { margin-bottom: 2px; }
 .calgrid { gap: 4px 2px; }
 .calgrid > * { justify-self: center; }
@@ -556,6 +542,6 @@ input[type=range] { background: transparent; }
 .cdetail { margin-top: 10px; }
 
 /* each calorie card keeps its content in one centred column, so headings line up with the chart and grid */
-.calrow > .card > * { width: 100%; max-width: 380px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.calrow > .card > * { width: 100%; max-width: 380px; margin-left: 0; margin-right: 0; box-sizing: border-box; }
 .calrow > .card > h3 { margin-bottom: 4px; }
 .calnav .iconbtn { width: 36px; height: 36px; font-size: 20px; }

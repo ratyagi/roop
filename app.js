@@ -33,7 +33,7 @@
   /* ---------------------------------------------------------------- store */
   var state = DEMO ? demoState() : loadState();
   var sync = loadSync();
-  var ui = { cday: null, cmonth: null, ld: null, lend: null, lf: 'all', lshow: 20, tab: 'summary', ptab: 'trends', range: '90', fc: true, rd: true, wsel: null, bopen: null, showAll: false, msg: '', cls: '' };
+  var ui = { cday: null, cmonth: null, ld: null, lend: null, lf: 'all', lshow: 20, tab: 'summary', range: '90', fc: true, rd: true, wsel: null, bopen: null, showAll: false, msg: '', cls: '' };
   var lastA = null;
 
   function loadState() {
@@ -1071,17 +1071,6 @@
         pts: vis.map(function (p) { return { n: p.n, v: dsp(p.loss), lo: dsp(p.lo), hi: dsp(p.hi) }; }) });
     };
   }
-  function probBuilder(H) {
-    return function (W) {
-      var A = lastA, sim = A.eta && A.eta.sim; if (!sim) return '';
-      var hmax = clamp((A.eta.late ? S.dayNum(A.eta.late) - A.last.n : 120) + 14, 30, sim.H), pts = [], i;
-      for (i = 0; i <= hmax; i++) pts.push({ n: A.last.n + i, p: sim.cumTrend[i] });
-      var marks = [];
-      if (state.settings.goalDate && S.dayNum(state.settings.goalDate) > A.todayN) marks.push({ n: S.dayNum(state.settings.goalDate), label: 'Target', color: C.T.o });
-      if (A.eta.median) marks.push({ n: S.dayNum(A.eta.median), label: 'Median', color: C.T.fg });
-      return C.probChart({ W: W, H: H, n0: A.last.n, n1: A.last.n + hmax, pts: pts, marks: marks });
-    };
-  }
   function slot(id, builder) { builders[id] = builder; return '<div class="cslot" data-slot="' + id + '"></div>'; }
   var lastW = 0;
   function drawCharts() {
@@ -1273,94 +1262,6 @@
     }).join('') + '</div>';
     if (ents.length > 3) h += '<div class="row-btns"><button class="btn small" data-action="showall" aria-expanded="' + !!ui.showAll + '">' + (ui.showAll ? 'Show fewer' : 'Show all ' + ents.length) + '</button></div>';
     return h;
-  }
-
-  function viewInsights(A) {
-    if (!A.series || !A.series.length) return emptyState('Insights');
-    var u = unit(), h = header('Insights'), cards = '';
-
-    // forecast
-    var f = '<div class="card c-7"><h3>' + (A.maintain ? 'Staying in range' : 'When you could reach your goal') + '</h3>';
-    if (A.stale && A.hasModel) f += '<div class="lead">Forecast paused.</div><div class="sub">Your last reading was ' + A.gap + ' days ago, too long to project from. Log a reading and it picks up again.</div>';
-    else if (!A.fc) f += '<div class="lead">Not enough data yet.</div><div class="sub">Needs 7 readings.</div>';
-    else if (A.maintain) {
-      f += '<div class="lead num">' + A.maint.inRange + ' of ' + A.maint.of + ' recent days inside your range</div><div class="sub">Range is ' + fw(A.goalKg - A.maint.band) + ' to ' + fw(A.goalKg + A.maint.band) + ' ' + u + '. ' +
-        (A.maint.drift !== null ? 'Trend is moving ' + sgn(dsp(A.maint.drift), 2) + ' ' + u + ' per week.' : '') + '</div>';
-    } else if (A.goalAbove) {
-      f += '<div class="lead">Goal is above your weight.</div><div class="sub">Pick a goal below ' + fw(Math.max(A.startKg, A.firstRawKg)) + ' ' + u + ' in Settings to get a date.</div>';
-    } else if (!A.goalKg) {
-      var p30 = A.fc.points[30];
-      f += '<div class="lead num">In 30 days: about ' + fw(p30.mean) + ' ' + u + '</div><div class="sub num">Likely range ' + fw(p30.mean - A.Z80 * p30.sdRc) + ' to ' + fw(p30.mean + A.Z80 * p30.sdRc) + ' ' + u + '. Set a goal weight in Settings to get a date.</div>';
-    } else if (A.eta && A.eta.reached) f += '<div class="lead">Your trend is at or below your goal.</div>';
-    else if (!A.eta || !A.eta.median) f += A.rate && A.rate.lossPerWeek > 0.05
-      ? '<div class="lead">More than 8 months away.</div><div class="sub">At your recent pace of ' + dsp(A.rate.lossPerWeek).toFixed(2) + ' ' + u + ' per week, most simulated futures do not reach ' + fw(A.goalKg) + ' ' + u + ' within 8 months.</div>'
-      : '<div class="lead">No date yet.</div><div class="sub">Your recent trend is flat or rising, so there is no date to estimate. A slow or flat stretch can do that.</div>';
-    else {
-      var e = etaText(A), dip = null;
-      if (A.eta.sim && A.eta.sim.cumRead) for (var qh = 0; qh < A.eta.sim.cumRead.length; qh++) if (A.eta.sim.cumRead[qh] >= 0.1) { dip = S.dayStr(Math.max(A.todayN, A.last.n + qh)); break; }
-      f += '<div class="lead">Most likely ' + e.date + '</div>';
-      if (A.gap >= 2) f += '<div class="sub">Counted from today. Your last reading was ' + A.gap + ' days ago' + (A.eta.maybeNow >= 0.5 ? ', and there is a ' + Math.round(A.eta.maybeNow * 100) + '% chance you are already there. Log a reading to check.' : '.') + '</div>';
-      f += '<div class="sub">' + (e.win ? 'Likely window <b>' + e.win + '</b> (10th to 90th percentile). ' : '') +
-        (dip ? 'There is a 1 in 10 chance a single reading has already dipped under your goal by ' + fdate(dip) + ', but the trend is the number that counts.' : '') + '</div>';
-      if (A.eta.straight) f += '<div class="sub" style="margin-top:6px">' + (A.eta.straight < A.eta.median ? 'A straight line at today\'s pace says ' + fdate(A.eta.straight) + '. Real loss usually slows, which is why the likely date is later.'
-        : A.eta.straight === A.eta.median ? 'A straight line at today\'s pace gives the same date.' : 'A straight line at today\'s pace says ' + fdate(A.eta.straight) + ', later than the likely date because your pace has been picking up.') + '</div>';
-      if (state.settings.goalDate && A.targetProb !== undefined) {
-        var pc = Math.round(A.targetProb * 100);
-        f += '<div class="chips"><span class="chip ' + (pc >= 50 ? 'green' : 'orange') + ' num">' + pc + '% chance by ' + fdate(state.settings.goalDate, true) + '</span></div>';
-      }
-      f += '<div style="margin-top:12px"><div class="sub" style="font-weight:600">Chance of being there by each date</div>' + slot('pb', probBuilder(160)) + '</div>';
-      var v0 = A.rate ? clamp(A.rate.lossPerWeek, 0.1, 1.2) : 0.5;
-      f += '<div style="margin-top:16px"><div class="sub" style="font-weight:600">What if my pace were...</div>' +
-        '<input type="range" id="wi" style="width:100%" min="' + dsp(0.1).toFixed(2) + '" max="' + dsp(1.2).toFixed(2) + '" step="any" value="' + dsp(v0) + '" data-level="' + A.fc.points[Math.min(A.gap, A.fc.points.length - 1)].straight + '" data-goal="' + A.goalKg + '" data-last="' + A.todayN + '" aria-label="Weekly pace">' +
-        '<div class="lead num" id="wi-out" style="margin:4px 0 0"></div></div>';
-    }
-    f += '</div>';
-    cards += f;
-
-    // reliability
-    var rel = '<div class="card c-5"><h3>How far to trust this</h3>';
-    if (A.backtest) {
-      var b = A.backtest, better = b.maeNaive > 0 ? 1 - b.maeModel / b.maeNaive : 0;
-      rel += '<div class="lead num">Past ' + b.h + ' day forecasts were off by ' + dsp(b.maeModel).toFixed(2) + ' ' + u + ' on average</div>' +
-        '<div class="sub">I replayed your history: at each point, forecast ' + b.h + ' days ahead, then compared with what happened (' + b.n + ' tests). Guessing "no change" would have been off by ' + dsp(b.maeNaive).toFixed(2) + ' ' + u + (better > 0.03 ? ', so the model is ' + Math.round(better * 100) + '% closer.' : '. The model is not clearly better than that yet.') + '</div>' +
-        (Math.abs(A.calib - 1) > 0.03 ? '<div class="sub" style="margin-top:6px">Ranges are ' + (A.calib > 1 ? 'widened' : 'narrowed') + ' by ' + Math.round(Math.abs(A.calib - 1) * 100) + '% because past forecasts were ' + (A.calib > 1 ? 'too confident' : 'more careful than needed') + '.</div>' : '') +
-        '<div class="sub" style="margin-top:6px">Those ' + b.n + ' tests overlap, so they count as only about ' + Math.max(1, Math.round(b.neff || 1)) + ' independent checks. The 80% range covered ' + Math.round(b.cover80 * 100) + '% of them before adjusting. Treat this as a rough guide until you have more history.</div>' +
-        (Math.abs(b.bias) > 0.15 ? '<div class="sub" style="margin-top:6px">Forecasts have tended to run ' + dsp(Math.abs(b.bias)).toFixed(2) + ' ' + u + (b.bias > 0 ? ' too low' : ' too high') + '.</div>' : '');
-    } else rel += '<div class="sub">Needs about 3 weeks of readings to test itself against your history.</div>';
-    rel += '</div>';
-    cards += rel;
-
-    // weekday: shown only when one weekday reliably runs above or below the trend
-    var hasWd = !!(A.weekday && A.weekdaySig.length);
-    if (hasWd) {
-      var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], order = [1, 2, 3, 4, 5, 6, 0], t = A.weekdaySig[0];
-      var mx = Math.max(0.3, Math.max.apply(null, A.weekday.map(function (x) { return Math.abs(x.mean); })));
-      cards += '<div class="card c-6"><h3>Day of week</h3><div class="lead">' + names[t.dow] + ' readings run ' + dsp(Math.abs(t.mean)).toFixed(1) + ' ' + u + (t.mean > 0 ? ' higher' : ' lower') + ' than your trend.</div>' +
-        '<div class="wd">' + order.map(function (i) {
-          var x = A.weekday[i], pct = Math.min(100, Math.abs(x.mean) / mx * 100), col = x.mean >= 0 ? 'var(--orange)' : 'var(--cyan)';
-          return '<div class="col"><div class="up">' + (x.mean > 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="dn">' + (x.mean < 0 ? '<div class="bar" style="height:' + pct + '%;background:' + col + '"></div>' : '') + '</div><div class="lab">' + names[i] + '</div></div>';
-        }).join('') + '</div><div class="sub" style="margin-top:6px">Reading minus trend, by weekday. Under about ' + dsp(0.2).toFixed(1) + ' ' + u + ' is mostly noise.</div></div>';
-    }
-
-    // flat stretch
-    var fl = '<div class="card ' + (hasWd ? 'c-6' : 'c-12') + '"><h3>Flat stretches</h3>';
-    if (!A.stall) fl += '<div class="sub">' + (A.maintain ? 'Not used while keeping steady.' : 'Needs about 3 weeks of readings.') + '</div>';
-    else if (A.stall.now && A.stall.change10 > 0.15) fl += '<div class="lead">Your trend has gone up ' + dsp(A.stall.change10).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Rises like this are usually water, salt or a few heavier days, not fat. Keep logging and look at the trend over a few weeks.</div>';
-    else if (A.stall.now) fl += '<div class="lead">Your trend has moved only ' + dsp(Math.abs(A.stall.change10)).toFixed(2) + ' ' + u + ' in 10 days.</div><div class="sub">Short flat spells are common and often water. Keep logging so the trend can show what happens next.</div>';
-    else fl += '<div class="lead">Moving as expected.</div><div class="sub">Trend changed ' + sgn(dsp(A.stall.change10), 2) + ' ' + u + ' over 10 days.</div>';
-    fl += '</div>';
-    if (!A.maintain) cards += fl;
-
-    // data quality + outliers
-    var outs = A.series.filter(function (p) { return p.out; }).slice(-5).reverse();
-    var q = '<div class="card c-12"><h3>Your data</h3><div class="lead num">' + plural(A.realCount, 'reading') + ' over ' + plural(A.spanDays, 'day') + '</div>';
-    var longGaps = A.gaps.filter(function (g) { return g.days >= 2; }).sort(function (a, b) { return b.days - a.days; }).slice(0, 3);
-    q += '<div class="sub">' + (A.estCount ? plural(A.estCount, 'missing day') + (A.estCount === 1 ? ' is' : ' are') + ' filled in with a straight line between readings (hollow dots), and they do not count as data. ' : 'No gaps. ') +
-      (longGaps.length ? 'Longest gaps: ' + longGaps.map(function (g) { return fdate(g.from) + ' to ' + fdate(g.to); }).join(', ') + '.' : '') + '</div>';
-    if (outs.length) q += '<div class="sub" style="margin-top:8px">Unusual readings, well away from the trend (usually water, salt or timing): ' + outs.map(function (p) { return fdate(p.d) + ' (' + sgn(dsp(p.raw - p.trend)) + ')'; }).join(', ') + '.</div>';
-    q += '</div>';
-    cards += q;
-    return h + '<div class="grid top">' + cards + '</div>';
   }
 
   function viewSettings() {
@@ -1851,14 +1752,12 @@
     };
     return step();
   }
-  // Progress is one tab holding two views: Trends (charts, readings) and Insights (forecast, patterns).
+  // Progress: one screen of charts, calories, measurements and readings.
   function viewProgress(A) {
     if (!A.series || !A.series.length) return emptyState('Progress');
     var h = header('Progress');
-    h += '<div class="seg prog-seg" role="tablist" aria-label="Progress view">' +
-      ['trends', 'insights'].map(function (k) { return '<button role="tab" data-tab="' + k + '" aria-selected="' + (ui.ptab === k) + '" class="' + (ui.ptab === k ? 'on' : '') + '">' + (k === 'trends' ? 'Trends' : 'Insights') + '</button>'; }).join('') + '</div>';
     inProgress = true;
-    try { h += (ui.ptab === 'insights' ? viewInsights : viewTrends)(A); } finally { inProgress = false; }
+    try { h += viewTrends(A); } finally { inProgress = false; }
     return h;
   }
   var VIEWS = { summary: viewSummary, progress: viewProgress, logs: viewLogs, settings: viewSettings };
@@ -1885,7 +1784,7 @@
   }
 
   /* ---------------------------------------------------------------- events */
-  function goTab(t) { if (t === 'trends' || t === 'insights') { ui.ptab = t; t = 'progress'; } ui.tab = t; ui.showAll = false; ui.showAllBody = false; ui.lshow = 20; render(); window.scrollTo(0, 0); var c = $('#content'); if (c) c.scrollTop = 0; }
+  function goTab(t) { if (t === 'trends' || t === 'insights') t = 'progress'; ui.tab = t; ui.showAll = false; ui.showAllBody = false; ui.lshow = 20; render(); window.scrollTo(0, 0); var c = $('#content'); if (c) c.scrollTop = 0; }
   document.addEventListener('click', function (e) {
     var tb = e.target.closest('[data-toast]'); if (tb) { var fn = toastFn; $('#toast').classList.remove('show'); toastFn = null; if (fn) fn(); return; }
     var tp = e.target.closest('[data-theme-pick]'); if (tp) { var pk = tp.dataset.themePick; applyTheme(pk); render(); var again2 = $('.daynight [data-theme-pick="' + pk + '"]') || $('.theme-opt[data-theme-pick="' + pk + '"]'); if (again2) again2.focus({ preventScroll: true }); return; }

@@ -70,7 +70,7 @@ input, select { font: inherit; color: var(--text); }
   .tab:hover { background: var(--hover); }
   .tab.on { background: var(--accent-bg); }
   .tab.fab { display: none; }
-  #side .logbtn { display: flex; min-height: 48px; padding: 0; font-size: 0; border-radius: 999px; }
+  #side .logbtn { display: flex; align-self: center; width: 56px; height: 56px; min-height: 56px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
   #side .logbtn::before { content: "+"; font-size: 28px; font-weight: 600; line-height: 1; }
   #side .logbtn kbd { display: none; }
   #content { overflow-y: auto; overflow-x: hidden; min-height: 0; }
@@ -83,7 +83,7 @@ input, select { font: inherit; color: var(--text); }
   #side .brand span { display: inline; }
   .tab { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; min-height: 44px; font-size: 15px; font-weight: 600; }
   .tab svg { width: 20px; height: 20px; }
-  #side .logbtn { font-size: 16px; gap: 10px; }
+  #side .logbtn { font-size: 16px; gap: 10px; width: auto; height: auto; min-height: 48px; align-self: stretch; border-radius: 999px; }
   #side .logbtn::before { content: none; }
   #side .logbtn kbd { display: inline-block; }
 }
@@ -364,7 +364,6 @@ button.li { min-height: 52px; }
 .lg-count.lim { color: var(--accent); font-weight: 700; }
 .lg-other { margin-top: 12px; } .lg-other > label { display: block; font-weight: 700; font-size: 13.5px; color: var(--text2); margin-bottom: 6px; }
 
-.prog-seg { display: flex; margin: 0 0 14px; } .prog-seg button { flex: 1; min-height: 38px; font-size: 14px; }
 
 /* ------------------------------------------------------------ redesign: Today */
 .head-r { display: flex; align-items: center; gap: 8px; }

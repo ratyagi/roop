@@ -9,10 +9,10 @@ Static site. No server, no accounts, no tracking. Sidebar layout on desktop, ful
 
 - **Trend weight**: a Kalman filter treats each reading as true weight plus scale noise and learns your noise level from your own data. Missing days are skipped, not invented.
 - **Pace**: kg per week with an uncertainty band, so a shaky pace looks shaky.
-- **Goal date**: thousands of simulated futures from the fitted model. You get the most likely date, a 10th to 90th percentile window, and the chance of being there by a date.
-- **Self-check**: it replays your history, forecasting 7 days ahead at every point, and compares with what happened. If past forecasts were too confident, ranges are widened.
+- **Goal date**: thousands of simulated futures from the fitted model. You get the most likely date and a 10th to 90th percentile window.
+- **Self-check**: it replays your history, forecasting 7 days ahead at every point, and compares with what happened. If past forecasts were too confident, ranges are widened. This runs in the background; there is no screen for it.
 - **Keep steady mode**: after you reach a goal, track time inside a range instead.
-- **Navigation**: Today, Logs, Progress and Settings, with the + button in the middle on phones. Progress holds two views, Trends (charts and readings) and Insights (forecast and patterns), switched at the top.
+- **Navigation**: Today, Logs, Progress and Settings, with the + button in the middle on phones. Progress is one screen: weight and pace charts, calories this week and the month calendar, waist and hip, and your readings.
 - **Today screen**: distance to goal, whether you are on pace, the likely goal date, the trend chart with forecast, a what-if pace slider, the last 7 days (trend change and how many days you logged), and your body ratios.
 - **Pace status** ("Nice and steady", "A little slower than planned", "Holding steady", "Up a little for now"): your recent trend pace compared with your weekly target. The target comes from your target date if you set one, otherwise 0.5% of your weight per week. Within 90% of the target counts as on pace.
 - **Body measurements**: log waist (at navel level) and hip (widest part). Today shows waist-to-height, waist-to-hip and BMI as a switch of three numbers; the one you pick is drawn as an arc split into its real bands, with your band coloured and a dot at your exact value. "How to read and measure this" opens the band meanings, measuring tips and history.
@@ -128,9 +128,6 @@ Your private repo holds two files: `data.json` (weights, measurements, settings)
 - **Forecast**: the dotted blue line is the model's expectation, the shaded area the likely range for a single reading. The thick blue stretch on the goal line is the likely goal window, with a tick at the most likely date. The thin dashed line is a plain straight line at today's pace, shown for comparison.
 - **Chart reading**: drag across the chart on a phone, hover on a laptop, or focus it and use the left and right arrow keys (Shift for a week at a time).
 - **Goal date**: 2,000 simulated futures. The window is the 10th to 90th percentile of when the trend first reaches your goal.
-- **How far to trust this**: back-test of 7 day forecasts on your own history against a "no change" guess.
-- **Weekday effect**: each reading minus its trend, grouped by weekday. The Insights card appears only when one weekday stands out from noise.
-- **Flat stretch**: trend moved less than 0.15 kg in 10 days.
 - **BMI**: WHO cut-offs, or Asia-Pacific cut-offs in Settings. It is a screen, not a diagnosis.
 - **Waist-to-height**: waist divided by height. Under 0.4 low, 0.4 to 0.49 healthy, 0.5 to 0.59 increased risk, 0.6 and above high risk (NICE bands for adults).
 - **Waist-to-hip**: waist divided by hip. The WHO flags above 0.85 for women and above 0.90 for men. Pick yours on Today or in Settings.

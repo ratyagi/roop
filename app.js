@@ -787,7 +787,7 @@
       else { var bh = Math.max(6, Math.min(x.r.k, mx) / mx * H); bars += '<rect x="' + X + '" y="' + (H - bh).toFixed(1) + '" width="28" height="' + bh.toFixed(1) + '" rx="10" style="fill:' + ['var(--good)', 'var(--warn)', 'var(--bad)'][calLevel(x.r)] + '"><title>' + fdate(x.d) + ': ' + fmtInt(x.r.k) + ' kcal</title></rect>'; }
       bars += '<text x="' + (X + 14) + '" y="' + (H + 18) + '" text-anchor="middle" class="arc-t" style="font-size:12px">' + lab + '</text>';
     });
-    var h = '<div class="card"><h3>Calories, last 7 days</h3><div class="stat num">' + inB + '<small>of ' + logged + ' days in budget</small></div>' +
+    var h = '<div class="calrow"><div class="card"><h3>Calories, last 7 days</h3><div class="stat num">' + inB + '<small>of ' + logged + ' days in budget</small></div>' +
       '<svg class="calweek" viewBox="0 0 350 145" role="img" aria-label="Calories for the last 7 days: ' + inB + ' of ' + logged + ' logged days in budget">' +
       '<line x1="4" x2="292" y1="' + yt.toFixed(1) + '" y2="' + yt.toFixed(1) + '" stroke-width="1" stroke-dasharray="2 4" style="stroke:var(--text2)"/><text x="346" y="' + (yt + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px">' + fmtInt(CAL_TOTAL) + '</text>' +
       '<line x1="4" x2="292" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="6 4" style="stroke:var(--text)"/><text x="346" y="' + (yb + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px;fill:var(--text);font-weight:700">' + fmtInt(bNow) + '</text>' + bars + '</svg></div>';
@@ -810,7 +810,7 @@
       var sr = calDay(ui.cday);
       h += '<div class="cdetail" aria-live="polite"><span><b>' + fdate(ui.cday, true) + '</b>' + (sr ? ' · ' + fmtInt(sr.k) + ' kcal' : ' · not logged') + '</span><button class="linkbtn" data-action="cal" data-date="' + ui.cday + '">' + (sr ? 'Edit' : 'Add') + '</button></div>';
     }
-    return h + '</div>';
+    return h + '</div></div>';
   }
   /* ---------------------------------------------------------------- data.json format
      Format 2 is meant to be read by a person: dated lists, plain names, ISO times, one record per line.
@@ -1253,7 +1253,7 @@
     if (!A.maintain && A.paceTarget.tooFast && A.paceTarget.source === 'date') warns += '<div class="warn" style="margin-bottom:14px">Your target date needs ' + dsp(A.paceTarget.kgPerWeek).toFixed(2) + ' ' + u + ' per week, above the 1% of body weight per week usually treated as an upper limit. A later date in Settings is safer.</div>';
     if (A.thin) warns += '<div class="info" style="margin-bottom:14px">Trend, pace and forecast switch on after 7 readings. You have ' + A.realCount + '.</div>';
     if (A.daysSinceLast >= 4) warns += '<div class="info" style="margin-bottom:14px">Last reading was ' + A.daysSinceLast + ' days ago. One reading is enough to get back on track.</div>';
-    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + calCard() + weekCard(A) + bodyPanel(A) + '</div></div>';
+    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + weekCard(A) + calCard() + bodyPanel(A) + '</div></div>';
   }
 
   function viewTrends(A) {

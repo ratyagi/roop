@@ -637,7 +637,7 @@
       var f = B.recs.filter(function (r) { return r.w; })[0], dw = B.waist.w - f.w;
       if (f.d !== B.waist.d) h += '<div class="sub" style="margin-top:8px">Waist ' + sgn(toLen(dw)) + ' ' + lu + ' since ' + fdate(f.d, true) + '.</div>';
     }
-    h += '<div class="row-btns"><button class="btn primary" data-action="body">Log measurements</button></div>';
+
     if (recs.length) {
       h += '<div class="list" style="margin-top:12px">' + shown.map(function (r) {
         var bits = []; if (r.w) bits.push('Waist ' + fl(r.w)); if (r.h) bits.push('Hip ' + fl(r.h));

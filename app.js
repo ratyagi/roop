@@ -5,7 +5,7 @@
   var S = window.Stats, C = window.Charts;
   var LB = 2.2046226218, DAY = 86400000;
   var KEY = 'wt.v1', SKEY = 'wt.sync', MINDATE = '2000-01-01';
-  var DEFAULTS = { unit: 'kg', hunit: 'cm', heightCm: null, goalKg: null, goalDate: '', mode: 'lose', bandKg: 1, bmiScale: 'who', whrCut: '0.85' };
+  var DEFAULTS = { unit: 'kg', hunit: 'cm', heightCm: null, goalKg: null, goalDate: '', mode: 'lose', bandKg: 1, bmiScale: 'who', whrCut: '0.85', calBudget: 1200 };
   var DEMO = location.hash === '#demo';
   var THEMES = {
     light: { name: 'Day', meta: '#F6EEE2', swatch: ['#F6EEE2', '#F0E6D8', '#AA3355', '#2B1E1E'],
@@ -33,7 +33,7 @@
   /* ---------------------------------------------------------------- store */
   var state = DEMO ? demoState() : loadState();
   var sync = loadSync();
-  var ui = { ld: null, lend: null, lf: 'all', lshow: 20, tab: 'summary', ptab: 'trends', range: '90', fc: true, rd: true, wsel: null, bopen: null, showAll: false, msg: '', cls: '' };
+  var ui = { cday: null, cmonth: null, ld: null, lend: null, lf: 'all', lshow: 20, tab: 'summary', ptab: 'trends', range: '90', fc: true, rd: true, wsel: null, bopen: null, showAll: false, msg: '', cls: '' };
   var lastA = null;
 
   function loadState() {
@@ -41,9 +41,9 @@
       var j = JSON.parse(localStorage.getItem(KEY));
       if (j && j.entries) { Object.keys(j.entries).forEach(function (k) { if (j.entries[k] && j.entries[k].del) j.entries[k].kg = 0; }); }
       if (j && j.entries) { Object.keys(j.entries).forEach(function (k) { if (k < MINDATE || !/^\d{4}-\d{2}-\d{2}$/.test(k)) delete j.entries[k]; }); }
-      if (j && j.entries) return { entries: j.entries, body: cleanBody(j.body), settings: Object.assign({}, DEFAULTS, j.settings), st: j.st || 0 };
+      if (j && j.entries) return { entries: j.entries, body: cleanBody(j.body), cal: cleanCal(j.cal), settings: Object.assign({}, DEFAULTS, j.settings), st: j.st || 0 };
     } catch (e) { /* fall through */ }
-    return { entries: {}, body: {}, settings: Object.assign({}, DEFAULTS), st: 0 };
+    return { entries: {}, body: {}, cal: {}, settings: Object.assign({}, DEFAULTS), st: 0 };
   }
   // Pull in whatever another tab saved, keeping the newest value per date.
   function pull() {
@@ -51,7 +51,7 @@
     try {
       var j = JSON.parse(localStorage.getItem(KEY)); if (!j || !j.entries) return false;
       var before = canon(state);
-      state = merge(state, { entries: clean(j.entries), body: cleanBody(j.body), settings: j.settings || {}, st: j.st || 0 });
+      state = merge(state, { entries: clean(j.entries), body: cleanBody(j.body), cal: cleanCal(j.cal), settings: j.settings || {}, st: j.st || 0 });
       return canon(state) !== before;
     } catch (e) { return false; }
   }
@@ -77,7 +77,8 @@
       entries[d] = { kg: +w.toFixed(1), t: 1 };
     }
     var body = {}; body[S.dayStr(today - 28)] = { w: 86, h: 103, t: 1 }; body[S.dayStr(today - 14)] = { w: 84.5, h: 102.5, t: 1 }; body[S.dayStr(today - 1)] = { w: 83, h: 102, t: 1 };
-    return { entries: entries, body: body, settings: Object.assign({}, DEFAULTS, { heightCm: 168, goalKg: 68, goalDate: S.dayStr(today + 60) }), st: 1 };
+    var cal = {}; for (var c = 1; c <= 34; c++) { if (c % 9 === 4) continue; var kc = Math.round(1100 + rnd() * 450 + (c % 7 === 2 ? 500 : 0)); cal[S.dayStr(today - c)] = { k: kc, b: 1200, t: 1 }; }
+    return { entries: entries, body: body, cal: cal, settings: Object.assign({}, DEFAULTS, { heightCm: 168, goalKg: 68, goalDate: S.dayStr(today + 60) }), st: 1 };
   }
 
   function live() {
@@ -146,7 +147,8 @@
   function entryKg(date) { var e = state.entries[date]; return e && !e.del ? e.kg : null; }
   function sheetTabs(cur) {
     return '<div class="seg sheet-tabs" role="group" aria-label="What to log"><button data-action="sheet-weight" class="' + (cur === 'weight' ? 'on' : '') + '" aria-pressed="' + (cur === 'weight') + '">Weight</button>' +
-      '<button data-action="sheet-body" class="' + (cur === 'body' ? 'on' : '') + '" aria-pressed="' + (cur === 'body') + '">Waist and hip</button></div>';
+      '<button data-action="sheet-body" class="' + (cur === 'body' ? 'on' : '') + '" aria-pressed="' + (cur === 'body') + '">Waist and hip</button>' +
+      '<button data-action="sheet-cal" class="' + (cur === 'cal' ? 'on' : '') + '" aria-pressed="' + (cur === 'cal') + '">Calories</button></div>';
   }
   // Rare actions that change a lot of data get a short, visible pause so the confirmation reads as real.
   function slowGo(btn, busy, fn) {
@@ -448,6 +450,8 @@
     if (!window.XLSX) { toast('Excel writer did not load. Use CSV.'); return; }
     var aoa = [['Date', 'Weight (' + unit() + ')']].concat(live().map(function (e) { return [e.d, +fw(e.kg, 2)]; }));
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Weight');
+    var cal = state.cal || {}, cd = Object.keys(cal).filter(function (k) { return !cal[k].del; }).sort();
+    if (cd.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Date', 'Calories (kcal)', 'Budget (kcal)']].concat(cd.map(function (k) { return [k, cal[k].k, cal[k].b]; }))), 'Calories');
     XLSX.writeFile(wb, 'weight.xlsx');
   }
   function backup() { DOWNLOAD('roop-backup.json', 'application/json', prettyFile(toFile(state, { logs: liveLogs().sort(function (a, b) { return a.date < b.date ? -1 : 1; }) }))); }
@@ -459,9 +463,10 @@
       var keys = Object.keys(ents).filter(function (k) { return !ents[k].del; });
       var lmap = {}; (Array.isArray(j.logs) ? j.logs : []).forEach(function (e) { if (e && e.id) lmap[e.id] = e; });
       lmap = cleanLogs(lmap); var lkeys = Object.keys(lmap).filter(function (k) { return !lmap[k].deleted; });
+      var cmap = fj.cal || {}, ckeys = Object.keys(cmap).filter(function (k) { return !cmap[k].del; });
       var bmap = fj.body, bkeys = Object.keys(bmap).filter(function (k) { return !bmap[k].del; });
-      if (!keys.length && !lkeys.length && !bkeys.length) { toast('That backup has no readings in it'); return; }
-      var parts = [plural(keys.length, 'reading')]; if (bkeys.length) parts.push(plural(bkeys.length, 'measurement')); if (lkeys.length) parts.push(plural(lkeys.length, 'log'));
+      if (!keys.length && !lkeys.length && !bkeys.length && !ckeys.length) { toast('That backup has no readings in it'); return; }
+      var parts = [plural(keys.length, 'reading')]; if (bkeys.length) parts.push(plural(bkeys.length, 'measurement')); if (ckeys.length) parts.push(plural(ckeys.length, 'calorie day')); if (lkeys.length) parts.push(plural(lkeys.length, 'log'));
       openSheet('<h2>Restore this backup?</h2><div class="sub">It has ' + parts.join(', ') + (j.settings ? ', and your settings' : '') + '. Where a date is in both, the backup wins, even over newer readings here. Nothing else is removed.</div>' +
         '<div class="row-btns"><button class="btn primary" id="rs-go">Restore</button><button class="btn" id="rs-no">Cancel</button></div>', function (el) {
         $('#rs-no', el).addEventListener('click', closeSheet);
@@ -476,10 +481,11 @@
         state.entries[k] = { kg: ents[k].kg, t: now };
       });
       bkeys.forEach(function (k) { state.body[k] = { w: bmap[k].w, h: bmap[k].h, t: now }; });
+      if (!state.cal) state.cal = {}; ckeys.forEach(function (k) { state.cal[k] = { k: cmap[k].k, b: cmap[k].b, t: now }; });
       if (j.settings) { state.settings = Object.assign({}, DEFAULTS, fj.settings); state.st = Math.max(Date.now(), state.st || 0); }
       lkeys.forEach(function (k) { logs.entries[k] = Object.assign({}, lmap[k], { updated: now }); });
       persist(); if (lkeys.length) persistLogs(); analyze(); render();
-      toast('Restored ' + plural(keys.length, 'reading') + (added || changed ? ' (' + added + ' added, ' + changed + ' changed)' : '') + (lkeys.length ? ' and ' + plural(lkeys.length, 'log') : '') + (bkeys.length ? ', ' + plural(bkeys.length, 'measurement') : ''));
+      toast('Restored ' + plural(keys.length, 'reading') + (added || changed ? ' (' + added + ' added, ' + changed + ' changed)' : '') + (lkeys.length ? ' and ' + plural(lkeys.length, 'log') : '') + (bkeys.length ? ', ' + plural(bkeys.length, 'measurement') : '') + (ckeys.length ? ', ' + plural(ckeys.length, 'calorie day') : ''));
       }
     };
     r.readAsText(file);
@@ -494,6 +500,20 @@
     });
     return o;
   }
+  // Calories: one total per day, with the budget that applied that day (so later budget changes do not recolour history).
+  var CAL_TOTAL = 1800;
+  function cleanCal(c) {
+    var o = {}; Object.keys(c || {}).forEach(function (k) {
+      var v = c[k]; if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || k < MINDATE || !v || typeof v !== 'object') return;
+      if (v.del) o[k] = { k: 0, b: 0, t: +v.t || 0, del: true };
+      else if (typeof v.k === 'number' && isFinite(v.k) && v.k >= 0) o[k] = { k: Math.round(v.k), b: +v.b > 0 ? Math.round(+v.b) : calBudget(), t: +v.t || 0 };
+    });
+    return o;
+  }
+  function calBudget() { var b = parseInt(state && state.settings && state.settings.calBudget, 10); return b > 0 ? b : 1200; }
+  function calDay(d) { var r = (state.cal || {})[d]; return r && !r.del ? r : null; }
+  // 0 = within budget, 1 = over budget but within 1800, 2 = over 1800
+  function calLevel(r) { return r.k <= r.b ? 0 : r.k <= CAL_TOTAL ? 1 : 2; }
   function liveBody() {
     var b = state.body || {};
     return Object.keys(b).filter(function (k) { return !b[k].del; }).sort().map(function (k) { return { d: k, w: b[k].w, h: b[k].h }; });
@@ -679,10 +699,123 @@
         refresh(); markDates();
       });
   }
+  // Calories sheet: one total for the day. Saving on a logged day replaces it.
+  function openCal(date) {
+    var today = S.localToday(); date = date || today;
+    openSheet(
+      sheetTabs('cal') + '<h2 id="ct">How much did you eat today?</h2><div class="sub">One total for the day is enough.</div>' +
+      '<div class="bigrow"><input id="ck" class="bigin num" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Calories for the day" value=""><span class="unit">kcal</span></div>' +
+      '<div class="chips-row"><button class="chip" id="cd-today">Today</button><button class="chip" id="cd-yest">Yesterday</button>' +
+      '<input id="cd" class="datein" type="date" value="' + date + '" min="' + MINDATE + '" max="' + today + '" aria-label="Date"></div>' +
+      '<div class="ferr hide" id="cerr"></div>' +
+      '<button class="btn primary block" id="csave">Save</button>' +
+      '<button class="btn danger block hide" id="cdel" style="margin-top:10px">Delete this day</button>',
+      function (el) {
+        var k = $('#ck', el), d = $('#cd', el), err = $('#cerr', el), typed = false;
+        k.focus();
+        function refresh() {
+          var r = calDay(d.value), yest = S.dayStr(S.dayNum(today) - 1);
+          $('#cdel', el).classList.toggle('hide', !r); $('#csave', el).textContent = r ? 'Update' : 'Save';
+          $('h2', el).textContent = d.value === today ? 'How much did you eat today?' : d.value === yest ? 'How much did you eat yesterday?' : 'How much did you eat on ' + fdate(d.value) + '?';
+          $('#cd-today', el).classList.toggle('on', d.value === today); $('#cd-yest', el).classList.toggle('on', d.value === yest);
+        }
+        function loadDay() { var r = calDay(d.value); if (!typed) k.value = r ? String(r.k) : ''; refresh(); }
+        function setDay(v) { d.value = v; loadDay(); }
+        k.addEventListener('input', function () { typed = true; });
+        k.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+        $('#cd-today', el).addEventListener('click', function () { setDay(today); });
+        $('#cd-yest', el).addEventListener('click', function () { setDay(S.dayStr(S.dayNum(today) - 1)); });
+        d.addEventListener('change', loadDay);
+        function go() {
+          var raw = k.value.replace(/[,\s]/g, ''), v = /^\d+$/.test(raw) ? +raw : NaN, msg = '';
+          if (!raw) msg = 'Enter your total for the day.';
+          else if (!isFinite(v) || v > 10000) msg = 'Enter a whole number between 0 and 10,000.';
+          else if (!d.value || !/^\d{4}-\d{2}-\d{2}$/.test(d.value) || d.value < MINDATE) msg = 'Pick a date';
+          else if (d.value > today) msg = 'Pick today or an earlier date';
+          if (msg) { err.textContent = msg; err.classList.remove('hide'); return; }
+          var dv = d.value, prev = state.cal[dv] ? Object.assign({}, state.cal[dv]) : null, old = calDay(dv);
+          // keep the budget a day was first logged with, so editing it later does not change its colour
+          state.cal[dv] = { k: v, b: old ? old.b : calBudget(), t: Date.now() };
+          ui.calFresh = dv === today; persist(); closeSheet(); render();
+          toast('Saved.', 'Undo', function () { state.cal[dv] = prev ? Object.assign({}, prev, { t: Date.now() }) : { k: 0, b: 0, t: Date.now(), del: true }; persist(); render(); });
+        }
+        $('#csave', el).addEventListener('click', go);
+        $('#cdel', el).addEventListener('click', function () {
+          var dv = d.value, old = calDay(dv); if (!old) return;
+          state.cal[dv] = { k: 0, b: 0, t: Date.now(), del: true }; persist(); closeSheet(); render();
+          toast('Deleted ' + fdate(dv), 'Undo', function () { state.cal[dv] = { k: old.k, b: old.b, t: Date.now() }; persist(); render(); });
+        });
+        loadDay(); markDates();
+      });
+  }
+  // Today: an arc from 0 to 1800 that fills to what you ate, with one tick at your budget.
+  function calCard() {
+    var r = calDay(S.localToday()), cx = 150, cy = 150, R0 = 108, sw = 22, b = r ? r.b : calBudget();
+    var ang = function (v) { return 180 - Math.min(Math.max(v, 0), CAL_TOTAL) / CAL_TOTAL * 180; };
+    var pt = function (deg, rr) { var t = deg * Math.PI / 180; return [cx + rr * Math.cos(t), cy - rr * Math.sin(t)]; };
+    var f = function (n) { return n.toFixed(1); };
+    var arcD = function (a, z) { var p0 = pt(ang(a), R0), p1 = pt(ang(z), R0); return 'M' + f(p0[0]) + ' ' + f(p0[1]) + ' A' + R0 + ' ' + R0 + ' 0 0 1 ' + f(p1[0]) + ' ' + f(p1[1]); };
+    var lv = r ? calLevel(r) : -1, col = ['var(--good)', 'var(--warn)', 'var(--bad)'][lv] || 'var(--text3)';
+    var i0 = pt(ang(b), R0 - sw / 2 - 6), o0 = pt(ang(b), R0 + sw / 2 + 6), lp = pt(ang(b), R0 + sw / 2 + 20), ad = ang(b);
+    var label = r ? ['', ' over budget', ' over ' + fmtInt(CAL_TOTAL)][lv] : '';
+    var svg = '<svg class="arc" viewBox="0 0 300 182" role="img" aria-label="' + (r ? 'Calories today ' + fmtInt(r.k) + ' of ' + fmtInt(CAL_TOTAL) + ', budget ' + fmtInt(b) : 'No calories logged today') + '">' +
+      '<path d="' + arcD(0, CAL_TOTAL) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:var(--card2)"/>' +
+      (r && r.k > 0 ? '<path class="' + (ui.calFresh ? 'cal-fill' : '') + '" d="' + arcD(0, Math.min(r.k, CAL_TOTAL)) + '" fill="none" stroke-width="' + sw + '" stroke-linecap="round" style="stroke:' + col + '"/>' : '') +
+      '<line x1="' + f(i0[0]) + '" y1="' + f(i0[1]) + '" x2="' + f(o0[0]) + '" y2="' + f(o0[1]) + '" stroke-width="3.5" stroke-linecap="round" style="stroke:var(--text)"/>' +
+      '<text x="' + f(lp[0]) + '" y="' + f(lp[1] + 4) + '" text-anchor="' + (ad > 100 ? 'end' : ad < 80 ? 'start' : 'middle') + '" class="arc-t">' + fmtInt(b) + '</text>' +
+      '<text x="150" y="132" text-anchor="middle" class="arc-v num" style="fill:' + col + '">' + (r ? fmtInt(r.k) : '--') + '</text>' +
+      '<text x="150" y="158" text-anchor="middle" class="arc-l" style="font-weight:500">/ ' + fmtInt(CAL_TOTAL) + '</text></svg>';
+    var h = '<section class="card cal-card" aria-labelledby="cal-h"><div class="cardhead"><div class="eyebrow" id="cal-h">Calories</div>' +
+      (r ? '<button class="btn small soft" data-action="cal" aria-label="Edit today\'s calories">Edit</button>' : '') + '</div>' +
+      '<div class="arcwrap">' + svg + '</div><div class="cal-foot">';
+    if (!r) h += '<button class="btn soft" data-action="cal">Add today\'s calories</button>';
+    else h += '<span class="pill ' + ['good', 'warn', 'bad'][lv] + '">' + (lv === 0 ? fmtInt(b - r.k) + ' left in your budget' : lv === 1 ? fmtInt(r.k - b) + label : fmtInt(r.k - CAL_TOTAL) + label) + '</span>';
+    ui.calFresh = false;
+    return h + '</div></section>';
+  }
+  function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function calMonth() { var m = ui.cmonth || S.localToday().slice(0, 7); return new Date(m + '-01T00:00:00Z'); }
+  // Progress: last 7 days as bars, then a month calendar.
+  function calProgress() {
+    var tn = S.dayNum(S.localToday()), days = [], inB = 0, logged = 0, mx = 2200, H = 120, bars = '', any = Object.keys(state.cal || {}).some(function (k) { return !state.cal[k].del; });
+    if (!any) return '<div class="card cal-empty"><h3>Calories</h3><div class="sub">Log one total a day from the + button. Your week and month show up here.</div><div class="row-btns"><button class="btn primary" data-action="cal">Log calories</button></div></div>';
+    for (var k = 6; k >= 0; k--) { var d = S.dayStr(tn - k), r = calDay(d); days.push({ d: d, r: r }); if (r) { logged++; if (r.k <= r.b) inB++; } }
+    var bNow = calBudget(), yb = H - bNow / mx * H, yt = H - CAL_TOTAL / mx * H;
+    days.forEach(function (x, i) {
+      var X = 6 + i * 41, lab = new Date(x.d + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2);
+      if (!x.r) bars += '<rect x="' + X + '" y="' + (H - 6) + '" width="28" height="6" rx="3" style="fill:var(--card3)"/>';
+      else { var bh = Math.max(6, Math.min(x.r.k, mx) / mx * H); bars += '<rect x="' + X + '" y="' + (H - bh).toFixed(1) + '" width="28" height="' + bh.toFixed(1) + '" rx="10" style="fill:' + ['var(--good)', 'var(--warn)', 'var(--bad)'][calLevel(x.r)] + '"><title>' + fdate(x.d) + ': ' + fmtInt(x.r.k) + ' kcal</title></rect>'; }
+      bars += '<text x="' + (X + 14) + '" y="' + (H + 18) + '" text-anchor="middle" class="arc-t" style="font-size:12px">' + lab + '</text>';
+    });
+    var h = '<div class="card"><h3>Calories, last 7 days</h3><div class="stat num">' + inB + '<small>of ' + logged + ' days in budget</small></div>' +
+      '<svg class="calweek" viewBox="0 0 350 145" role="img" aria-label="Calories for the last 7 days: ' + inB + ' of ' + logged + ' logged days in budget">' +
+      '<line x1="4" x2="292" y1="' + yt.toFixed(1) + '" y2="' + yt.toFixed(1) + '" stroke-width="1" stroke-dasharray="2 4" style="stroke:var(--text2)"/><text x="346" y="' + (yt + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px">' + fmtInt(CAL_TOTAL) + '</text>' +
+      '<line x1="4" x2="292" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="6 4" style="stroke:var(--text)"/><text x="346" y="' + (yb + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px;fill:var(--text);font-weight:700">' + fmtInt(bNow) + '</text>' + bars + '</svg></div>';
+    // month
+    var m0 = calMonth(), y = m0.getUTCFullYear(), mo = m0.getUTCMonth(), nd = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), first = (m0.getUTCDay() + 6) % 7;
+    var today = S.localToday(), cells = '', lg = 0, past = 0;
+    for (var e = 0; e < first; e++) cells += '<span></span>';
+    for (var dd = 1; dd <= nd; dd++) {
+      var ds = y + '-' + String(mo + 1).padStart(2, '0') + '-' + String(dd).padStart(2, '0'), rr = calDay(ds), fut = ds > today;
+      if (!fut) past++; if (rr) lg++;
+      var cls = fut ? 'fut' : rr ? ['in', 'over', 'way'][calLevel(rr)] : 'none';
+      cells += fut ? '<span class="cday fut">' + dd + '</span>' : '<button class="cday ' + cls + (ui.cday === ds ? ' sel' : '') + '" data-action="cal-day" data-d="' + ds + '" aria-pressed="' + (ui.cday === ds) + '" aria-label="' + fdate(ds, true) + (rr ? ', ' + fmtInt(rr.k) + ' kcal' : ', not logged') + '">' + dd + '</button>';
+    }
+    var curM = today.slice(0, 7), mKey = m0.toISOString().slice(0, 7), mName = m0.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    h += '<div class="card"><div class="cardhead"><h3 style="margin:0">' + mName + '</h3><div class="calnav"><button class="iconbtn" data-action="cal-prev" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-action="cal-next" aria-label="Next month"' + (mKey >= curM ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
+      '<div class="stat num" style="margin:8px 0 12px">' + lg + '<small>of ' + past + ' days logged</small></div>' +
+      '<div class="calgrid calhead" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' +
+      '<div class="calgrid" role="group" aria-label="' + mName + '">' + cells + '</div>';
+    if (ui.cday && ui.cday.slice(0, 7) === mKey) {
+      var sr = calDay(ui.cday);
+      h += '<div class="cdetail" aria-live="polite"><span><b>' + fdate(ui.cday, true) + '</b>' + (sr ? ' · ' + fmtInt(sr.k) + ' kcal' : ' · not logged') + '</span><button class="linkbtn" data-action="cal" data-date="' + ui.cday + '">' + (sr ? 'Edit' : 'Add') + '</button></div>';
+    }
+    return h + '</div>';
+  }
   /* ---------------------------------------------------------------- data.json format
      Format 2 is meant to be read by a person: dated lists, plain names, ISO times, one record per line.
      Weights are in kg and lengths in cm (inches are added for reading only). Format 1 files still load. */
-  var SETTING_ORDER = ['unit', 'hunit', 'heightCm', 'goalKg', 'goalDate', 'mode', 'bandKg', 'bmiScale', 'whrCut'];
+  var SETTING_ORDER = ['unit', 'hunit', 'heightCm', 'goalKg', 'goalDate', 'mode', 'bandKg', 'bmiScale', 'whrCut', 'calBudget'];
   function iso(t) { t = +t || 0; return new Date(t).toISOString(); }
   function unIso(x) { if (typeof x === 'number') return x; var n = Date.parse(x); return isFinite(n) ? n : 0; }
   function r2(n) { return Math.round(n * 100) / 100; }
@@ -704,8 +837,14 @@
       if (b.h) { m.hipCm = +b.h.toFixed(4); m.hipIn = r2(b.h / 2.54); }
       m.changed = iso(b.t); measurements.push(m);
     });
+    var calories = [];
+    Object.keys(st.cal || {}).sort().forEach(function (d) {
+      var c = st.cal[d];
+      if (c.del) removed.push({ type: 'calories', date: d, changed: iso(c.t) });
+      else calories.push({ date: d, kcal: c.k, budget: c.b, changed: iso(c.t) });
+    });
     var o = { app: 'Roop', format: 2, note: 'Weights in kg, lengths in cm (the inch values are for reading only). "changed" is when a record was last edited; the newest edit wins when devices sync. "removed" lists deleted records so other devices delete them too.',
-      settings: settings, weights: weights, measurements: measurements, removed: removed };
+      settings: settings, weights: weights, measurements: measurements, calories: calories, removed: removed };
     if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
     return o;
   }
@@ -713,18 +852,20 @@
   function fromFile(j) {
     if (!j || typeof j !== 'object') return null;
     if (j.format === 2 || Array.isArray(j.weights)) {
-      var entries = {}, body = {};
+      var entries = {}, body = {}, cal = {};
+      (j.calories || []).forEach(function (c) { if (c && c.date) cal[c.date] = { k: +c.kcal, b: +c.budget, t: unIso(c.changed) }; });
       (j.weights || []).forEach(function (w) { if (w && w.date) entries[w.date] = { kg: +w.kg, t: unIso(w.changed) }; });
       (j.measurements || []).forEach(function (m) { if (m && m.date) body[m.date] = { w: m.waistCm != null ? +m.waistCm : null, h: m.hipCm != null ? +m.hipCm : null, t: unIso(m.changed) }; });
       (j.removed || []).forEach(function (x) {
         if (!x || !x.date) return; var t = unIso(x.changed);
         if (x.type === 'weight' && (!entries[x.date] || entries[x.date].t < t)) entries[x.date] = { kg: 0, t: t, del: true };
         if (x.type === 'measurement' && (!body[x.date] || body[x.date].t < t)) body[x.date] = { w: null, h: null, t: t, del: true };
+        if (x.type === 'calories' && (!cal[x.date] || cal[x.date].t < t)) cal[x.date] = { k: 0, b: 0, t: t, del: true };
       });
       var set = Object.assign({}, j.settings || {}), stt = unIso(set.changed); delete set.changed;
-      return { entries: clean(entries), body: cleanBody(body), settings: set, st: stt };
+      return { entries: clean(entries), body: cleanBody(body), cal: cleanCal(cal), settings: set, st: stt };
     }
-    if (typeof j.entries === 'object') return { entries: clean(j.entries), body: cleanBody(j.body), settings: j.settings || {}, st: j.st || 0 };
+    if (typeof j.entries === 'object') return { entries: clean(j.entries), body: cleanBody(j.body), cal: cleanCal(j.cal), settings: j.settings || {}, st: j.st || 0 };
     return null;
   }
   // Pretty print: two-space indent, but each record in a list stays on one line.
@@ -740,10 +881,14 @@
     return o;
   }
   function merge(a, b) {
-    var out = { entries: Object.assign({}, a.entries), body: Object.assign({}, a.body), settings: Object.assign({}, a.settings), st: a.st || 0 };
+    var out = { entries: Object.assign({}, a.entries), body: Object.assign({}, a.body), cal: Object.assign({}, a.cal), settings: Object.assign({}, a.settings), st: a.st || 0 };
     Object.keys(b.body || {}).forEach(function (k) {
       var l = out.body[k], r = b.body[k];
       if (!l || (r.t || 0) > (l.t || 0)) out.body[k] = r.del ? { w: null, h: null, t: r.t, del: true } : { w: r.w, h: r.h, t: r.t };
+    });
+    Object.keys(b.cal || {}).forEach(function (k) {
+      var l = out.cal[k], r = b.cal[k];
+      if (!l || (r.t || 0) > (l.t || 0)) out.cal[k] = r.del ? { k: 0, b: 0, t: r.t, del: true } : { k: r.k, b: r.b, t: r.t };
     });
     Object.keys(b.entries || {}).forEach(function (k) {
       var l = out.entries[k], r = b.entries[k];
@@ -771,7 +916,7 @@
   function chipHtml() { return '<button class="sync-chip" data-tab="settings" aria-label="Sync status"><i></i><span>This device only</span></button>'; }
   function canon(s) {
     var sk = Object.keys(s.settings || {}).sort().map(function (k) { return [k, s.settings[k]]; });
-    return JSON.stringify({ e: Object.keys(s.entries).sort().map(function (k) { var v = s.entries[k]; return [k, v.kg, v.t, !!v.del]; }), b: Object.keys(s.body || {}).sort().map(function (k) { var v = s.body[k]; return [k, v.w, v.h, v.t, !!v.del]; }), st: s.st || 0, s: sk });
+    return JSON.stringify({ e: Object.keys(s.entries).sort().map(function (k) { var v = s.entries[k]; return [k, v.kg, v.t, !!v.del]; }), b: Object.keys(s.body || {}).sort().map(function (k) { var v = s.body[k]; return [k, v.w, v.h, v.t, !!v.del]; }), c: Object.keys(s.cal || {}).sort().map(function (k) { var v = s.cal[k]; return [k, v.k, v.b, v.t, !!v.del]; }), st: s.st || 0, s: sk });
   }
   function b64enc(str) { return btoa(unescape(encodeURIComponent(str))); }
   function b64dec(b) { return decodeURIComponent(escape(atob(b.replace(/\s/g, '')))); }
@@ -1108,7 +1253,7 @@
     if (!A.maintain && A.paceTarget.tooFast && A.paceTarget.source === 'date') warns += '<div class="warn" style="margin-bottom:14px">Your target date needs ' + dsp(A.paceTarget.kgPerWeek).toFixed(2) + ' ' + u + ' per week, above the 1% of body weight per week usually treated as an upper limit. A later date in Settings is safer.</div>';
     if (A.thin) warns += '<div class="info" style="margin-bottom:14px">Trend, pace and forecast switch on after 7 readings. You have ' + A.realCount + '.</div>';
     if (A.daysSinceLast >= 4) warns += '<div class="info" style="margin-bottom:14px">Last reading was ' + A.daysSinceLast + ' days ago. One reading is enough to get back on track.</div>';
-    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + weekCard(A) + bodyPanel(A) + '</div></div>';
+    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + calCard() + weekCard(A) + bodyPanel(A) + '</div></div>';
   }
 
   function viewTrends(A) {
@@ -1120,6 +1265,7 @@
       h += '<div class="card"><h3>Pace</h3><div class="sub">Weight lost per week (' + u + '), with the shaded range the data can support. Wide shading means the pace is not pinned down yet.</div>' +
         slot('pc', paceBuilder(200)) + '</div>';
     }
+    h += calProgress();
     h += bodyCard();
     var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 3);
     h += '<div class="h2">Readings (' + ents.length + ')</div><div class="list">' + shown.map(function (x) {
@@ -1235,6 +1381,9 @@
       '<div class="li' + (s.mode === 'maintain' ? '' : ' hide') + '" id="row-band"><label for="f-b">Stay within ± (' + u + ')</label><input id="f-b" class="num w1" type="text" inputmode="decimal" value="' + fw(s.bandKg || 1, 1) + '"></div>' +
       '<div class="li"><label for="f-bs">BMI categories</label><select id="f-bs">' + opt('who', 'Standard (WHO)', s.bmiScale) + opt('asia', 'Asia-Pacific cut-offs', s.bmiScale) + '</select></div>' +
       '<div class="li"><label for="f-wc">Waist-to-hip cut-off</label><select id="f-wc">' + opt('0.85', '0.85 (women)', whrCut().toFixed(2)) + opt('0.90', '0.90 (men)', whrCut().toFixed(2)) + '</select></div></div>' +
+      '<div class="h2">Calories</div><div class="list"><div class="li"><label for="f-cb">Daily budget (kcal)</label><input id="f-cb" class="num w1" type="text" inputmode="numeric" placeholder="1200" value="' + calBudget() + '"></div>' +
+      '<div class="li"><span>Daily total</span><span class="r num">' + fmtInt(CAL_TOTAL) + ' kcal</span></div></div>' +
+      '<div class="note" id="cbnote">' + (calBudget() < 1200 ? 'Budgets under 1,200 are usually done with a doctor or dietitian.' : 'Change the budget as your weight changes. Past days keep the budget they were logged with.') + '</div>' +
       '<div class="ferr hide" id="perr"></div><div class="note" id="psaved">Changes here save automatically.</div>';
 
     h += '<div class="h2">Your data</div><div class="list">' +
@@ -1288,6 +1437,8 @@
     var g = $('#f-g').value.trim();
     if (!g) goalKg = null;
     else if (!s.goalKg || g !== fw(s.goalKg, 1)) { var gv = parseNum(g), gk = fromDsp(gv); if (!isFinite(gv) || gk < 30 || gk > 400) errs.push('Goal weight looks off. Check the number and the unit (' + u + ').'); else goalKg = gk; }
+    var cbI = $('#f-cb'), cbRaw = cbI ? cbI.value.replace(/[,\s]/g, '') : String(calBudget()), calB = /^\d+$/.test(cbRaw) ? +cbRaw : NaN;
+    if (!isFinite(calB) || calB < 800 || calB > CAL_TOTAL) errs.push('Calorie budget should be a whole number between 800 and ' + fmtInt(CAL_TOTAL) + '.');
     var gd = mode === 'lose' ? $('#f-gd').value : '';
     if (mode === 'maintain') {
       var bt = $('#f-b').value.trim();
@@ -1314,7 +1465,8 @@
     box.classList.add('hide');
     var relayout = mode !== s.mode;
     s.heightCm = heightCm === null ? null : +heightCm.toFixed(2); s.goalKg = goalKg === null ? null : +goalKg.toFixed(3);
-    s.goalDate = goalDate; s.mode = mode; s.bandKg = +bandKg.toFixed(3); s.bmiScale = $('#f-bs').value; s.whrCut = $('#f-wc').value;
+    s.goalDate = goalDate; s.mode = mode; s.bandKg = +bandKg.toFixed(3); s.bmiScale = $('#f-bs').value; s.whrCut = $('#f-wc').value; s.calBudget = calB;
+    var cbn = $('#cbnote'); if (cbn) cbn.textContent = calB < 1200 ? 'Budgets under 1,200 are usually done with a doctor or dietitian.' : 'Change the budget as your weight changes. Past days keep the budget they were logged with.';
     state.st = Date.now(); persist(); analyze();
     if (relayout) render(); else if (note) note.textContent = 'Saved.';
     return true;
@@ -1751,6 +1903,10 @@
     else if (a === 'theme-toggle') { applyTheme(theme === 'dark' ? 'light' : 'dark'); render(); var tb2 = $('[data-action="theme-toggle"]'); if (tb2) tb2.focus({ preventScroll: true }); }
     else if (a === 'sheet-weight') { closeSheet(); openLog(); }
     else if (a === 'sheet-body') { closeSheet(); openBody(); }
+    else if (a === 'sheet-cal') { closeSheet(); openCal(); }
+    else if (a === 'cal') openCal(t.dataset.date);
+    else if (a === 'cal-day') { ui.cday = ui.cday === t.dataset.d ? null : t.dataset.d; render(); var cb2 = $('[data-action="cal-day"][data-d="' + t.dataset.d + '"]'); if (cb2) cb2.focus({ preventScroll: true }); }
+    else if (a === 'cal-prev' || a === 'cal-next') { var mm = calMonth(); mm.setUTCMonth(mm.getUTCMonth() + (a === 'cal-prev' ? -1 : 1)); ui.cmonth = mm.toISOString().slice(0, 7); ui.cday = null; render(); }
     else if (a === 'body') openBody(t.dataset.date);
     else if (a === 'showallbody') { ui.showAllBody = !ui.showAllBody; render(); }
     else if (a === 'fc') { ui.fc = !ui.fc; ui.fresh = ui.fc; render(); }
@@ -1767,12 +1923,13 @@
       state.settings.mode = 'maintain'; state.settings.goalDate = ''; state.st = Date.now(); persist(); analyze(); render(); toast('Now keeping weight steady around ' + fw(state.settings.goalKg) + ' ' + unit());
     }
     else if (a === 'erase') {
-      openSheet('<h2>Erase all readings?</h2><div class="sub">This clears every weight reading and body measurement on this device, and the sync file in your repo is overwritten with an empty one. Older versions stay in the private repo git history until you delete the repo. A backup file first is a good idea.</div>' +
+      openSheet('<h2>Erase all readings?</h2><div class="sub">This clears every weight reading, body measurement and calorie total on this device, and the sync file in your repo is overwritten with an empty one. Older versions stay in the private repo git history until you delete the repo. A backup file first is a good idea.</div>' +
         '<div class="row-btns"><button class="btn danger" id="erase-go">Erase everything</button><button class="btn" id="erase-no">Cancel</button></div>', function (el) {
         $('#erase-no', el).addEventListener('click', closeSheet);
         $('#erase-go', el).addEventListener('click', function () { slowGo(this, 'Erasing…', function () {
           var now = Date.now(); Object.keys(state.entries).forEach(function (k) { state.entries[k] = { kg: 0, t: now, del: true }; });
           Object.keys(state.body || {}).forEach(function (k) { state.body[k] = { w: null, h: null, t: now, del: true }; });
+          Object.keys(state.cal || {}).forEach(function (k) { state.cal[k] = { k: 0, b: 0, t: now, del: true }; });
           persist(); closeSheet(); analyze(); render(); toast('All readings erased');
         }); });
       });

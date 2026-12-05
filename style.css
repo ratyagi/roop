@@ -503,3 +503,31 @@ input[type=range] { background: transparent; }
 .arc-v { font-size: 46px; font-weight: 800; letter-spacing: -.03em; }
 .arc-band { margin: 6px 0 0; font-size: 14px; color: var(--text2); line-height: 1.45; text-align: center; }
 .about { display: block; margin: 8px auto 0; font-size: 14px; }
+
+/* calories */
+.bigrow { display: flex; align-items: baseline; gap: 10px; background: var(--card2); border-radius: 20px; padding: 6px 18px; margin-top: 14px; }
+.bigrow .bigin { background: transparent; text-align: left; padding: 8px 0; font-size: 44px; box-shadow: none; }
+.bigrow:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.bigrow .unit { font-size: 16px; color: var(--text2); font-weight: 600; }
+.cal-card .arcwrap { margin-top: 4px; }
+.cal-foot { text-align: center; margin-top: 6px; min-height: 36px; }
+@keyframes cal-draw { from { stroke-dasharray: 0 400; } to { stroke-dasharray: 400 0; } }
+.cal-fill { animation: cal-draw .7s cubic-bezier(.16,1,.3,1); }
+.calweek { display: block; width: 100%; height: auto; margin-top: 10px; }
+.calnav { display: flex; gap: 6px; }
+.calnav .iconbtn { font-size: 22px; font-weight: 700; }
+.calnav .iconbtn:disabled { opacity: .35; cursor: default; }
+.calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.calhead { font-size: 12px; font-weight: 700; color: var(--text2); text-align: center; margin-bottom: 6px; }
+.cday { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; min-width: 0; color: var(--text2); }
+.cday.in { background: var(--good-bg2); color: var(--good); }
+.cday.over { background: var(--warn); color: var(--card); }
+.cday.way { background: var(--bad); color: var(--card); }
+.cday.none { border: 2px dashed var(--card3); }
+.cday.fut { color: var(--text3); opacity: .5; }
+.cday.sel { box-shadow: 0 0 0 3px var(--text); }
+.cday:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-theme="dark"] .cday.over { background: var(--warn); color: #2A1520; }
+:root[data-theme="dark"] .cday.way { color: #2A1520; }
+.cdetail { margin-top: 12px; background: var(--card2); border-radius: 16px; padding: 8px 14px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+@media (prefers-reduced-motion: reduce) { .cal-fill { animation: none; } }

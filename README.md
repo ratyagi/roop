@@ -1,4 +1,4 @@
-# Roop · रूप
+# Roop
 
 रूप (roop) means form: the shape you are growing into. Roop is a private, kind place to watch that happen.
 
@@ -16,6 +16,7 @@ Static site. No server, no accounts, no tracking. Sidebar layout on desktop, ful
 - **Today screen**: distance to goal, whether you are on pace, the likely goal date, the trend chart with forecast, a what-if pace slider, the last 7 days (trend change and how many days you logged), and your body ratios.
 - **Pace status** ("Nice and steady", "A little slower than planned", "Holding steady", "Up a little for now"): your recent trend pace compared with your weekly target. The target comes from your target date if you set one, otherwise 0.5% of your weight per week. Within 90% of the target counts as on pace.
 - **Body measurements**: log waist (at navel level) and hip (widest part). Today shows waist-to-height, waist-to-hip and BMI as a switch of three numbers; the one you pick is drawn as an arc split into its real bands, with your band coloured and a dot at your exact value. "How to read and measure this" opens the band meanings, measuring tips and history.
+- **Calories**: log one total for the day from the + button (Calories tab). Today shows an arc from 0 to 1,800 that fills to what you ate, with a tick at your daily budget: green within budget, amber over budget, red over 1,800. Progress shows the last 7 days and a month calendar coloured the same way (dashed = not logged). Set the budget in Settings; each day keeps the budget it was logged with, so changing it later does not recolour past days. The 1,800 total is fixed.
 - **Look**: warm and rounded, inspired by how calm apps like Headspace keep things gentle (one clear next step, kind wording, soft slow motion), with its own rose palette and रूप logo.
 - **Themes**: Day (default, warm off-white) and Evening (deep navy with warm text). Switch with the sun and moon at the top of Today, or in Settings > Appearance. It is saved per device.
 - Decimals work in every field (72.4, 72,4, 169.5, 5 ft 6.5 in).
@@ -96,6 +97,9 @@ Your private repo holds two files: `data.json` (weights, measurements, settings)
   ],
   "measurements": [
     { "date": "2026-11-09", "waistCm": 80.26, "waistIn": 31.6, "hipCm": 103.89, "hipIn": 40.9, "changed": "..." }
+  ],
+  "calories": [
+    { "date": "2026-12-04", "kcal": 1450, "budget": 1200, "changed": "..." }
   ],
   "removed": [
     { "type": "weight", "date": "2026-12-01", "changed": "..." }

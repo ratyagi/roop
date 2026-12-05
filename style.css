@@ -545,3 +545,12 @@ input[type=range] { background: transparent; }
 .calrow > .card > * { width: 100%; max-width: 380px; margin-left: 0; margin-right: 0; box-sizing: border-box; }
 .calrow > .card > h3 { margin-bottom: 4px; }
 .calnav .iconbtn { width: 36px; height: 36px; font-size: 20px; }
+
+/* calendar keeps its own width; the picture card fills the rest of the row on wide screens */
+.calrow > .calcard { flex: 0 0 auto; width: 420px; max-width: 100%; }
+.calart { flex: 1 1 240px; min-height: 260px; padding: 0; border: 0; position: relative; overflow: hidden; background: #000; }
+.calrow > .calart > .slide { max-width: none; width: auto; margin: 0; }
+.calart .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+.calart .slide.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .calart .slide { transition: none; } }
+@media (max-width: 759px) { .calart { display: none; } .calrow > .calcard { flex: 1 1 auto; width: auto; } }

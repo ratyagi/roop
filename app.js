@@ -773,6 +773,20 @@
     ui.calFresh = false;
     return h + '</div></section>';
   }
+  // Picture card next to the calendar: a few images that rotate every 5 seconds.
+  var ART = [
+    { f: 'moon.webp', bg: '#0B1020', pos: 'right 62%', size: 'cover' },
+    { f: 'art-duck.webp', bg: '#2E2D29', pos: 'center 70%', size: 'cover' },
+    { f: 'art-huh.webp', bg: '#000', pos: 'center', size: 'contain' },
+    { f: 'art-penguin.webp', bg: '#2A2926', pos: 'center', size: 'contain' },
+    { f: 'art-nottoday.webp', bg: '#000', pos: 'center', size: 'contain' }
+  ], artIdx = 0;
+  setInterval(function () {
+    if (document.hidden) return;
+    var slides = document.querySelectorAll('.calart .slide'); if (!slides.length) return;
+    artIdx = (artIdx + 1) % ART.length;
+    for (var i = 0; i < slides.length; i++) slides[i].classList.toggle('on', i === artIdx);
+  }, 5000);
   function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
   function calMonth() { var m = ui.cmonth || S.localToday().slice(0, 7); return new Date(m + '-01T00:00:00Z'); }
   // Progress: last 7 days as bars, then a month calendar.
@@ -791,7 +805,7 @@
       cells += fut ? '<span class="cday fut">' + dd + '</span>' : '<button class="cday ' + cls + (ui.cday === ds ? ' sel' : '') + '" data-action="cal-day" data-d="' + ds + '" aria-pressed="' + (ui.cday === ds) + '" aria-label="' + fdate(ds, true) + (rr ? ', ' + fmtInt(rr.k) + ' kcal' : ', not logged') + '">' + dd + '</button>';
     }
     var curM = today.slice(0, 7), mKey = m0.toISOString().slice(0, 7), mName = m0.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    h += '<div class="card"><div class="cardhead cal-mhead"><h3 style="margin:0">' + mName + '</h3><div class="calnav"><button class="iconbtn" data-action="cal-prev" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-action="cal-next" aria-label="Next month"' + (mKey >= curM ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
+    h += '<div class="card calcard"><div class="cardhead cal-mhead"><h3 style="margin:0">' + mName + '</h3><div class="calnav"><button class="iconbtn" data-action="cal-prev" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-action="cal-next" aria-label="Next month"' + (mKey >= curM ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
       '<div class="sub" style="margin-bottom:12px">' + inB + (inB === 1 ? ' day' : ' days') + ' logged within budget</div>' +
       '<div class="calgrid calhead" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>' +
       '<div class="calgrid" role="group" aria-label="' + mName + '">' + cells + '</div>';
@@ -799,7 +813,9 @@
       var sr = calDay(ui.cday);
       h += '<div class="cdetail" aria-live="polite"><span><b>' + fdate(ui.cday, true) + '</b>' + (sr ? ' · ' + fmtInt(sr.k) + ' kcal' : ' · not logged') + '</span><button class="linkbtn" data-action="cal" data-date="' + ui.cday + '">' + (sr ? 'Edit' : 'Add') + '</button></div>';
     }
-    return h + '</div></div>';
+    return h + '</div><div class="card calart" aria-hidden="true">' + ART.map(function (a, i) {
+      return '<i class="slide' + (i === artIdx % ART.length ? ' on' : '') + '" style="background:' + a.bg + ' url(icons/' + a.f + ') ' + a.pos + ' / ' + a.size + ' no-repeat"></i>';
+    }).join('') + '</div></div>';
   }
   /* ---------------------------------------------------------------- data.json format
      Format 2 is meant to be read by a person: dated lists, plain names, ISO times, one record per line.
@@ -1050,16 +1066,6 @@
       });
     };
   }
-  function paceBuilder(H) {
-    return function (W) {
-      var A = lastA, ph = A.paceHist; if (!ph || ph.length < 3) return '';
-      var days = ui.range === 'all' ? ph.length : parseInt(ui.range, 10);
-      var vis = ph.slice(-Math.max(8, days));
-      return C.paceChart({ W: W, H: H, n0: vis[0].n, n1: vis[vis.length - 1].n, target: A.goalKg && !A.maintain ? dsp(A.paceTarget.kgPerWeek) : null,
-        label: 'Weight lost per week over time',
-        pts: vis.map(function (p) { return { n: p.n, v: dsp(p.loss), lo: dsp(p.lo), hi: dsp(p.hi) }; }) });
-    };
-  }
   function slot(id, builder) { builders[id] = builder; return '<div class="cslot" data-slot="' + id + '"></div>'; }
   var lastW = 0;
   function drawCharts() {
@@ -1239,10 +1245,6 @@
     var u = unit(), h = header('Trends');
     h += '<div class="card"><h3>Weight</h3>' + rangeControls() + slot('tr', weightChart('tr', 280, { bmi: true })) + legend(A) +
       (A.bmi ? '<div class="sub" style="margin-top:8px">Dotted lines are BMI category edges at your height. BMI is a rough screen: it ignores muscle, frame and where weight sits.</div>' : '') + '</div>';
-    if (A.paceHist && A.paceHist.length > 3) {
-      h += '<div class="card"><h3>Pace</h3><div class="sub">Weight lost per week (' + u + '), with the shaded range the data can support. Wide shading means the pace is not pinned down yet.</div>' +
-        slot('pc', paceBuilder(200)) + '</div>';
-    }
     h += calProgress();
     h += bodyCard();
     var ents = live().reverse(), shown = ui.showAll ? ents : ents.slice(0, 3);

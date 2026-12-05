@@ -1,7 +1,7 @@
 /* Offline cache. Network first so updates to the app show up right away; cache is the fallback.
    Only caches this site's own files. It never touches api.github.com. */
-var CACHE = 'roop-v11';
-var FILES = ['./', 'index.html', 'style.css', 'model.js', 'stats.js', 'charts.js', 'app.js', 'lib/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/figtree.woff2', 'icons/favicon.svg', 'icons/favicon-32.png'];
+var CACHE = 'roop-v13';
+var FILES = ['./', 'index.html', 'style.css', 'model.js', 'stats.js', 'charts.js', 'app.js', 'lib/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/figtree.woff2', 'icons/favicon.svg', 'icons/favicon-32.png', 'icons/moon.webp', 'icons/art-duck.webp', 'icons/art-huh.webp', 'icons/art-penguin.webp', 'icons/art-nottoday.webp'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

@@ -70,7 +70,7 @@ input, select { font: inherit; color: var(--text); }
   .tab:hover { background: var(--hover); }
   .tab.on { background: var(--accent-bg); }
   .tab.fab { display: none; }
-  #side .logbtn { display: flex; min-height: 48px; padding: 0; font-size: 0; border-radius: 999px; }
+  #side .logbtn { display: flex; align-self: center; width: 56px; height: 56px; min-height: 56px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
   #side .logbtn::before { content: "+"; font-size: 28px; font-weight: 600; line-height: 1; }
   #side .logbtn kbd { display: none; }
   #content { overflow-y: auto; overflow-x: hidden; min-height: 0; }
@@ -83,7 +83,7 @@ input, select { font: inherit; color: var(--text); }
   #side .brand span { display: inline; }
   .tab { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 12px; min-height: 44px; font-size: 15px; font-weight: 600; }
   .tab svg { width: 20px; height: 20px; }
-  #side .logbtn { font-size: 16px; gap: 10px; }
+  #side .logbtn { font-size: 16px; gap: 10px; width: auto; height: auto; min-height: 48px; align-self: stretch; border-radius: 999px; }
   #side .logbtn::before { content: none; }
   #side .logbtn kbd { display: inline-block; }
 }
@@ -364,7 +364,6 @@ button.li { min-height: 52px; }
 .lg-count.lim { color: var(--accent); font-weight: 700; }
 .lg-other { margin-top: 12px; } .lg-other > label { display: block; font-weight: 700; font-size: 13.5px; color: var(--text2); margin-bottom: 6px; }
 
-.prog-seg { display: flex; margin: 0 0 14px; } .prog-seg button { flex: 1; min-height: 38px; font-size: 14px; }
 
 /* ------------------------------------------------------------ redesign: Today */
 .head-r { display: flex; align-items: center; gap: 8px; }
@@ -513,7 +512,6 @@ input[type=range] { background: transparent; }
 .cal-foot { text-align: center; margin-top: 6px; min-height: 36px; }
 @keyframes cal-draw { from { stroke-dasharray: 0 400; } to { stroke-dasharray: 400 0; } }
 .cal-fill { animation: cal-draw .7s cubic-bezier(.16,1,.3,1); }
-.calweek { display: block; width: 100%; height: auto; margin-top: 10px; }
 .calnav { display: flex; gap: 6px; }
 .calnav .iconbtn { font-size: 22px; font-weight: 700; }
 .calnav .iconbtn:disabled { opacity: .35; cursor: default; }
@@ -535,19 +533,6 @@ input[type=range] { background: transparent; }
 /* calories on Progress */
 .calrow { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; align-items: stretch; }
 .calrow > .card { flex: 1 1 320px; min-width: 0; margin-bottom: 0; display: flex; flex-direction: column; }
-.cw { margin-top: 18px; }
-.cw-plot { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding-right: 44px; }
-.cw-col { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text2); }
-.cw-col.today span { color: var(--text); font-weight: 800; }
-.cw-slot { height: 130px; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
-.cw-bar { display: block; width: 100%; max-width: 28px; border-radius: 8px; }
-.cw-bar.in { background: var(--good); } .cw-bar.over { background: var(--warn); } .cw-bar.way { background: var(--bad); }
-.cw-bar.none { height: 5px; background: var(--card3); } .cw-bar.fut { height: 5px; background: var(--card2); }
-.cw-lines { position: absolute; left: 0; right: 44px; top: 0; height: 130px; pointer-events: none; z-index: 1; }
-.cw-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--text); pointer-events: none; z-index: 1; }
-.cw-line.total { border-top: 1px dotted var(--text2); }
-.cw-line b { position: absolute; right: -44px; top: -8px; font-size: 11.5px; font-weight: 600; color: var(--text2); line-height: 1; }
-.cw-line.budget b { color: var(--text); font-weight: 700; }
 .cal-mhead { margin-bottom: 2px; }
 .calgrid { gap: 4px 2px; }
 .calgrid > * { justify-self: center; }
@@ -557,6 +542,21 @@ input[type=range] { background: transparent; }
 .cdetail { margin-top: 10px; }
 
 /* each calorie card keeps its content in one centred column, so headings line up with the chart and grid */
-.calrow > .card > * { width: 100%; max-width: 380px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.calrow > .card > * { width: 100%; max-width: 380px; margin-left: 0; margin-right: 0; box-sizing: border-box; }
 .calrow > .card > h3 { margin-bottom: 4px; }
 .calnav .iconbtn { width: 36px; height: 36px; font-size: 20px; }
+
+/* calendar keeps its own width; the picture card fills the rest of the row on wide screens */
+.calrow > .calcard { flex: 0 0 auto; width: 420px; max-width: 100%; }
+.filler { padding: 0; border: 0; position: relative; overflow: hidden; background: #000; }
+.filler.off { display: none; }
+.calrow > .calart { flex: 1 1 200px; min-height: 260px; }
+.today { align-items: stretch; }
+.today .col-main { display: flex; flex-direction: column; gap: 16px; }
+.todayart { flex: 1 1 auto; min-height: 180px; }
+.calrow > .calart > .slide { max-width: none; width: auto; margin: 0; }
+.filler .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+.filler .slide.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .filler .slide { transition: none; } }
+@media (max-width: 759px) { .calrow > .calart { display: none; } .calrow > .calcard { flex: 1 1 auto; width: auto; } }
+.calrow.solo > .calcard { flex: 1 1 auto; width: auto; }

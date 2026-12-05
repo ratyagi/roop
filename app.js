@@ -777,22 +777,22 @@
   function calMonth() { var m = ui.cmonth || S.localToday().slice(0, 7); return new Date(m + '-01T00:00:00Z'); }
   // Progress: last 7 days as bars, then a month calendar.
   function calProgress() {
-    var tn = S.dayNum(S.localToday()), days = [], inB = 0, logged = 0, mx = 2200, H = 120, bars = '', any = Object.keys(state.cal || {}).some(function (k) { return !state.cal[k].del; });
+    var tn = S.dayNum(S.localToday()), inB = 0, logged = 0, mx = 2200, any = Object.keys(state.cal || {}).some(function (k) { return !state.cal[k].del; });
     if (!any) return '<div class="card cal-empty"><h3>Calories</h3><div class="sub">Log one total a day from the + button. Your week and month show up here.</div><div class="row-btns"><button class="btn primary" data-action="cal">Log calories</button></div></div>';
-    for (var k = 6; k >= 0; k--) { var d = S.dayStr(tn - k), r = calDay(d); days.push({ d: d, r: r }); if (r) { logged++; if (r.k <= r.b) inB++; } }
-    var bNow = calBudget(), yb = H - bNow / mx * H, yt = H - CAL_TOTAL / mx * H;
-    days.forEach(function (x, i) {
-      var X = 6 + i * 41, lab = new Date(x.d + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2);
-      if (!x.r) bars += '<rect x="' + X + '" y="' + (H - 6) + '" width="28" height="6" rx="3" style="fill:var(--card3)"/>';
-      else { var bh = Math.max(6, Math.min(x.r.k, mx) / mx * H); bars += '<rect x="' + X + '" y="' + (H - bh).toFixed(1) + '" width="28" height="' + bh.toFixed(1) + '" rx="10" style="fill:' + ['var(--good)', 'var(--warn)', 'var(--bad)'][calLevel(x.r)] + '"><title>' + fdate(x.d) + ': ' + fmtInt(x.r.k) + ' kcal</title></rect>'; }
-      bars += '<text x="' + (X + 14) + '" y="' + (H + 18) + '" text-anchor="middle" class="arc-t" style="font-size:12px">' + lab + '</text>';
-    });
-    var h = '<div class="calrow"><div class="card"><h3>Calories, last 7 days</h3><div class="stat num">' + inB + '<small>of ' + logged + ' days in budget</small></div>' +
-      '<svg class="calweek" viewBox="0 0 350 145" role="img" aria-label="Calories for the last 7 days: ' + inB + ' of ' + logged + ' logged days in budget">' +
-      '<line x1="4" x2="292" y1="' + yt.toFixed(1) + '" y2="' + yt.toFixed(1) + '" stroke-width="1" stroke-dasharray="2 4" style="stroke:var(--text2)"/><text x="346" y="' + (yt + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px">' + fmtInt(CAL_TOTAL) + '</text>' +
-      '<line x1="4" x2="292" y1="' + yb.toFixed(1) + '" y2="' + yb.toFixed(1) + '" stroke-width="1.5" stroke-dasharray="6 4" style="stroke:var(--text)"/><text x="346" y="' + (yb + 4).toFixed(1) + '" text-anchor="end" class="arc-t" style="font-size:11.5px;fill:var(--text);font-weight:700">' + fmtInt(bNow) + '</text>' + bars + '</svg></div>';
+    // this week, Sunday to Saturday
+    var sun = tn - S.dow(tn), bNow = calBudget(), cols = '';
+    for (var k = 0; k < 7; k++) {
+      var d = S.dayStr(sun + k), r = calDay(d), fut = sun + k > tn, lab = new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2);
+      if (r) { logged++; if (r.k <= r.b) inB++; }
+      var bar = r ? '<i class="cw-bar ' + ['in', 'over', 'way'][calLevel(r)] + '" style="height:' + Math.max(4, Math.min(r.k, mx) / mx * 100).toFixed(1) + '%" title="' + fdate(d) + ': ' + fmtInt(r.k) + ' kcal"></i>' : '<i class="cw-bar ' + (fut ? 'fut' : 'none') + '"></i>';
+      cols += '<div class="cw-col' + (d === S.localToday() ? ' today' : '') + '"><div class="cw-slot">' + bar + '</div><span>' + lab + '</span></div>';
+    }
+    var h = '<div class="calrow"><div class="card"><h3>Calories this week</h3><div class="sub">' + inB + ' of ' + logged + ' logged ' + (logged === 1 ? 'day' : 'days') + ' in budget</div>' +
+      '<div class="cw" role="img" aria-label="Calories this week: ' + inB + ' of ' + logged + ' logged days in budget">' +
+      '<div class="cw-plot"><div class="cw-lines"><div class="cw-line total" style="bottom:' + (CAL_TOTAL / mx * 100).toFixed(1) + '%"><b>' + fmtInt(CAL_TOTAL) + '</b></div>' +
+      '<div class="cw-line budget" style="bottom:' + (bNow / mx * 100).toFixed(1) + '%"><b>' + fmtInt(bNow) + '</b></div></div>' + cols + '</div></div></div>';
     // month
-    var m0 = calMonth(), y = m0.getUTCFullYear(), mo = m0.getUTCMonth(), nd = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), first = (m0.getUTCDay() + 6) % 7;
+    var m0 = calMonth(), y = m0.getUTCFullYear(), mo = m0.getUTCMonth(), nd = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(), first = m0.getUTCDay();
     var today = S.localToday(), cells = '', lg = 0, past = 0;
     for (var e = 0; e < first; e++) cells += '<span></span>';
     for (var dd = 1; dd <= nd; dd++) {
@@ -802,9 +802,9 @@
       cells += fut ? '<span class="cday fut">' + dd + '</span>' : '<button class="cday ' + cls + (ui.cday === ds ? ' sel' : '') + '" data-action="cal-day" data-d="' + ds + '" aria-pressed="' + (ui.cday === ds) + '" aria-label="' + fdate(ds, true) + (rr ? ', ' + fmtInt(rr.k) + ' kcal' : ', not logged') + '">' + dd + '</button>';
     }
     var curM = today.slice(0, 7), mKey = m0.toISOString().slice(0, 7), mName = m0.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    h += '<div class="card"><div class="cardhead"><h3 style="margin:0">' + mName + '</h3><div class="calnav"><button class="iconbtn" data-action="cal-prev" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-action="cal-next" aria-label="Next month"' + (mKey >= curM ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
-      '<div class="stat num" style="margin:8px 0 12px">' + lg + '<small>of ' + past + ' days logged</small></div>' +
-      '<div class="calgrid calhead" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' +
+    h += '<div class="card"><div class="cardhead cal-mhead"><h3 style="margin:0">' + mName + '</h3><div class="calnav"><button class="iconbtn" data-action="cal-prev" aria-label="Previous month">&lsaquo;</button><button class="iconbtn" data-action="cal-next" aria-label="Next month"' + (mKey >= curM ? ' disabled' : '') + '>&rsaquo;</button></div></div>' +
+      '<div class="sub" style="margin-bottom:12px">' + lg + ' of ' + past + ' days logged</div>' +
+      '<div class="calgrid calhead" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>' +
       '<div class="calgrid" role="group" aria-label="' + mName + '">' + cells + '</div>';
     if (ui.cday && ui.cday.slice(0, 7) === mKey) {
       var sr = calDay(ui.cday);

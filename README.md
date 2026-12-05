@@ -1,4 +1,4 @@
-# Roop · रूप
+# Roop
 
 रूप (roop) means form: the shape you are growing into. Roop is a private, kind place to watch that happen.
 

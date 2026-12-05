@@ -548,9 +548,15 @@ input[type=range] { background: transparent; }
 
 /* calendar keeps its own width; the picture card fills the rest of the row on wide screens */
 .calrow > .calcard { flex: 0 0 auto; width: 420px; max-width: 100%; }
-.calart { flex: 1 1 240px; min-height: 260px; padding: 0; border: 0; position: relative; overflow: hidden; background: #000; }
+.filler { padding: 0; border: 0; position: relative; overflow: hidden; background: #000; }
+.filler.off { display: none; }
+.calrow > .calart { flex: 1 1 200px; min-height: 260px; }
+.today { align-items: stretch; }
+.today .col-main { display: flex; flex-direction: column; gap: 16px; }
+.todayart { flex: 1 1 auto; min-height: 180px; }
 .calrow > .calart > .slide { max-width: none; width: auto; margin: 0; }
-.calart .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
-.calart .slide.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .calart .slide { transition: none; } }
-@media (max-width: 759px) { .calart { display: none; } .calrow > .calcard { flex: 1 1 auto; width: auto; } }
+.filler .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1s ease; }
+.filler .slide.on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .filler .slide { transition: none; } }
+@media (max-width: 759px) { .calrow > .calart { display: none; } .calrow > .calcard { flex: 1 1 auto; width: auto; } }
+.calrow.solo > .calcard { flex: 1 1 auto; width: auto; }

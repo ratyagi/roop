@@ -781,11 +781,37 @@
     { f: 'art-penguin.webp', bg: '#2A2926', pos: 'center', size: 'contain' },
     { f: 'art-nottoday.webp', bg: '#000', pos: 'center', size: 'contain' }
   ], artIdx = 0;
+  // Filler cards: picture cards that only fill empty space next to other cards on wide screens.
+  function fillerCard(cls) {
+    return '<div class="card filler ' + cls + '" aria-hidden="true">' + ART.map(function (a, i) {
+      return '<i class="slide' + (i === artIdx ? ' on' : '') + '" style="background:' + a.bg + ' url(icons/' + a.f + ') ' + a.pos + ' / ' + a.size + ' no-repeat"></i>';
+    }).join('') + '</div>';
+  }
+  // Show a filler only when it sits beside another card with real space to fill; hide it when cards stack (phones, narrow windows).
+  function fitFillers() {
+    $$('.calrow.solo').forEach(function (r) { r.classList.remove('solo'); });
+    $$('.filler').forEach(function (f) {
+      f.classList.remove('off');
+      var keep = false;
+      if (f.classList.contains('calart')) { var cal = f.parentNode.querySelector('.calcard'); keep = !!cal && Math.abs(cal.getBoundingClientRect().top - f.getBoundingClientRect().top) < 2; }
+      else {
+        var main = f.parentNode, side = main.parentNode.querySelector('.col-side');
+        if (side) {
+          var mr = main.getBoundingClientRect(), sr = side.getBoundingClientRect();
+          var used = 0; Array.prototype.forEach.call(main.children, function (ch) { if (ch !== f) used += ch.getBoundingClientRect().height + 16; });
+          keep = Math.abs(mr.top - sr.top) < 2 && sr.height - used > 180;
+        }
+      }
+      f.classList.toggle('off', !keep);
+      if (f.classList.contains('calart')) f.parentNode.classList.toggle('solo', !keep);
+    });
+  }
+  window.addEventListener('resize', function () { fitFillers(); });
   setInterval(function () {
     if (document.hidden) return;
-    var slides = document.querySelectorAll('.calart .slide'); if (!slides.length) return;
+    var slides = document.querySelectorAll('.filler .slide'); if (!slides.length) return;
     artIdx = (artIdx + 1) % ART.length;
-    for (var i = 0; i < slides.length; i++) slides[i].classList.toggle('on', i === artIdx);
+    for (var i = 0; i < slides.length; i++) slides[i].classList.toggle('on', +(i % ART.length) === artIdx);
   }, 5000);
   function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
   function calMonth() { var m = ui.cmonth || S.localToday().slice(0, 7); return new Date(m + '-01T00:00:00Z'); }
@@ -813,9 +839,7 @@
       var sr = calDay(ui.cday);
       h += '<div class="cdetail" aria-live="polite"><span><b>' + fdate(ui.cday, true) + '</b>' + (sr ? ' · ' + fmtInt(sr.k) + ' kcal' : ' · not logged') + '</span><button class="linkbtn" data-action="cal" data-date="' + ui.cday + '">' + (sr ? 'Edit' : 'Add') + '</button></div>';
     }
-    return h + '</div><div class="card calart" aria-hidden="true">' + ART.map(function (a, i) {
-      return '<i class="slide' + (i === artIdx % ART.length ? ' on' : '') + '" style="background:' + a.bg + ' url(icons/' + a.f + ') ' + a.pos + ' / ' + a.size + ' no-repeat"></i>';
-    }).join('') + '</div></div>';
+    return h + '</div>' + fillerCard('calart') + '</div>';
   }
   /* ---------------------------------------------------------------- data.json format
      Format 2 is meant to be read by a person: dated lists, plain names, ISO times, one record per line.
@@ -1237,7 +1261,7 @@
     if (!A.maintain && A.paceTarget.tooFast && A.paceTarget.source === 'date') warns += '<div class="warn" style="margin-bottom:14px">Your target date needs ' + dsp(A.paceTarget.kgPerWeek).toFixed(2) + ' ' + u + ' per week, above the 1% of body weight per week usually treated as an upper limit. A later date in Settings is safer.</div>';
     if (A.thin) warns += '<div class="info" style="margin-bottom:14px">Trend, pace and forecast switch on after 7 readings. You have ' + A.realCount + '.</div>';
     if (A.daysSinceLast >= 4) warns += '<div class="info" style="margin-bottom:14px">Last reading was ' + A.daysSinceLast + ' days ago. One reading is enough to get back on track.</div>';
-    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + '</div><div class="col-side">' + weekCard(A) + calCard() + bodyPanel(A) + '</div></div>';
+    return h + warns + nextStep(A) + '<div class="today"><div class="col-main">' + heroCard(A) + fillerCard('todayart') + '</div><div class="col-side">' + weekCard(A) + calCard() + bodyPanel(A) + '</div></div>';
   }
 
   function viewTrends(A) {
@@ -1759,7 +1783,7 @@
     builders = {};
     v.innerHTML = VIEWS[ui.tab](A);
     $$('.tab[data-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === ui.tab); });
-    markDates(); hints(); drawCharts(); C.animateRings(v); updateChip(); updateWhatIf();
+    markDates(); hints(); drawCharts(); C.animateRings(v); updateChip(); updateWhatIf(); fitFillers();
     window.scrollTo(0, y); if (c) c.scrollTop = cy;
   }
   function hints() { $$('#view input[id^="f-"], #view input[id^="y-"]').forEach(function (el) { el.setAttribute('enterkeyhint', 'done'); }); }

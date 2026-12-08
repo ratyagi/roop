@@ -27,6 +27,7 @@ Static site. No server, no accounts, no tracking. Sidebar layout on desktop, ful
 - The site (GitHub Pages) holds **code only**. Anyone who finds the URL sees an empty app.
 - Your readings live in **this browser** (localStorage).
 - Optional: a copy goes into a **separate private repo** so phone and laptop match. The app writes that file for you each time you log.
+- Sync runs when you open Roop and a few seconds after you save. Automatic syncs are at least 30 seconds apart, and after a failure Roop waits longer each time (up to 15 minutes, or until GitHub's limit resets). Connect and sync in Settings always runs right away.
 - `.gitignore` blocks spreadsheets and data files from the public repo.
 - The page asks search engines not to index it.
 
@@ -42,7 +43,7 @@ git commit -m "Update Roop"
 git push
 ```
 
-Pages redeploys in about a minute. Hard refresh once (or close and reopen the installed app) to pick up the new version.
+Pages redeploys in about a minute. Open Roop and a **New version ready · Reload** message appears. Roop never reloads by itself, so tap Reload when you are ready.
 
 ## Setup (about 10 minutes)
 

@@ -109,16 +109,20 @@
   function num(n, d) { return +n.toFixed(d === undefined ? 2 : d); }
 
   /* ---------------------------------------------------------------- toast + sheets */
-  var toastT, toastFn = null;
-  function toast(msg, label, fn) {
+  var toastT, toastFn = null, updateReady = false;
+  function toast(msg, label, fn, sticky) {
     var t = $('#toast'); t.innerHTML = ''; toastFn = null;
     var sp = document.createElement('span'); sp.className = 'tmsg'; sp.textContent = msg; t.appendChild(sp);
     if (label && fn) {
       var b = document.createElement('button'); b.textContent = label; b.setAttribute('data-toast', '1'); t.appendChild(b); toastFn = fn;
     }
     t.classList.add('show');
-    clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); toastFn = null; }, label ? 8000 : 2800);
+    clearTimeout(toastT);
+    if (sticky) return;
+    toastT = setTimeout(function () { t.classList.remove('show'); toastFn = null; if (updateReady) showUpdate(); }, label ? 8000 : 2800);
   }
+  // A new version never reloads the page by itself. You choose when.
+  function showUpdate() { updateReady = true; toast('New version ready', 'Reload', function () { location.reload(); }, true); }
   var lastFocus = null;
   function openSheet(html, mount, opts) {
     opts = opts || {};
@@ -928,8 +932,25 @@
   }
 
   /* ---------------------------------------------------------------- GitHub sync (private repo) */
-  var syncing = false, again = false, syncTimer;
-  function scheduleSync() { if (DEMO || !sync.on) return; clearTimeout(syncTimer); syncTimer = setTimeout(function () { doSync(); }, 2000); }
+  var syncing = false, again = false, syncTimer, closing = false;
+  // Automatic syncs are spaced out and back off after failures. This is saved, so even a page
+  // that keeps reloading cannot send GitHub more than one sync every 30 seconds.
+  var GKEY = 'wt.syncgate', GAP = 30000;
+  function loadGate() { try { var g = JSON.parse(localStorage.getItem(GKEY)); if (g) return g; } catch (e) { /* ignore */ } return { at: 0, fails: 0, until: 0 }; }
+  function saveGate(g) { try { localStorage.setItem(GKEY, JSON.stringify(g)); } catch (e) { /* ignore */ } }
+  function gateWait(gap) { var g = loadGate(), now = Date.now(); return Math.max(0, g.at + gap - now, g.until - now); }
+  // gap: 30 seconds for syncs on open, 5 seconds after you save something
+  function autoSync(gap) {
+    if (DEMO || !sync.on || closing || document.hidden) return;
+    gap = gap || GAP;
+    var w = gateWait(gap);
+    clearTimeout(syncTimer);
+    if (w > 0) { syncTimer = setTimeout(function () { autoSync(gap); }, w + 50); return; }
+    doSync();
+  }
+  function scheduleSync() { if (DEMO || !sync.on) return; clearTimeout(syncTimer); syncTimer = setTimeout(function () { autoSync(5000); }, 2000); }
+  window.addEventListener('pagehide', function () { closing = true; clearTimeout(syncTimer); });
+  window.addEventListener('pageshow', function () { closing = false; });
   function setStatus(msg, cls) {
     ui.msg = msg; ui.cls = cls || '';
     var el = $('#sync-status'); if (el) { el.textContent = msg; el.className = 'status ' + (cls || ''); }
@@ -957,7 +978,9 @@
     if (r.status === 403 || r.status === 429) {
       if (r.headers.get('x-ratelimit-remaining') === '0' || r.status === 429) {
         var reset = +r.headers.get('x-ratelimit-reset'), mins = reset ? Math.max(1, Math.ceil((reset * 1000 - Date.now()) / 60000)) : null;
-        return mkErr('GitHub is rate limiting this token' + (mins ? '. Try again in about ' + plural(mins, 'minute') : '') + '. Your data is safe on this device.', false);
+        var re = mkErr('GitHub is rate limiting this token' + (mins ? '. Try again in about ' + plural(mins, 'minute') : '') + '. Your data is safe on this device.', false);
+        if (reset) re.resetAt = reset * 1000;
+        return re;
       }
       return mkErr('GitHub refused the write. The token needs Contents: read and write on that repo.', true);
     }
@@ -1003,11 +1026,12 @@
       if (j.private !== true) throw mkErr('That repo is public, so anyone could read your weights. Create a private repo and use that.', true);
     });
   }
-  var retryMs = 0, retryT;
   function doSync() {
     if (DEMO || !sync.on || !sync.token || !sync.owner || !sync.repo) return Promise.resolve();
+    if (closing) return Promise.resolve();
     if (syncing) { again = true; return Promise.resolve(); }
     syncing = true; setStatus('Syncing...');
+    var g0 = loadGate(); g0.at = Date.now(); saveGate(g0);
     var attempt = 0;
     var step = function () {
       return ghGet().then(function (r) {
@@ -1021,7 +1045,8 @@
         if (code === 409 && attempt++ < 2) return step();
         if (code === 409) throw mkErr('Sync conflict, will retry', false);
         return syncLogs().then(function () {
-          sync.last = Date.now(); saveSync(); retryMs = 0;
+          sync.last = Date.now(); saveSync();
+          var g1 = loadGate(); g1.fails = 0; g1.until = 0; saveGate(g1);
           syncing = false;
           setStatus('Synced at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 'ok');
         });
@@ -1031,10 +1056,14 @@
       syncing = false;
       var msg = e && e.fatal !== undefined ? e.message : (e instanceof TypeError ? 'Could not reach GitHub. Will retry when you are online.' : 'Sync problem. Will retry.');
       setStatus('Sync failed: ' + msg, 'bad');
-      if (!(e && e.fatal)) { retryMs = Math.min(300000, (retryMs || 15000) * 2); clearTimeout(retryT); retryT = setTimeout(doSync, retryMs); }
+      // back off: 1, 2, 4, 8, then every 15 minutes, or until GitHub's rate limit resets
+      var g2 = loadGate(); g2.fails = (g2.fails || 0) + 1;
+      g2.until = Date.now() + (e && e.resetAt ? Math.max(60000, e.resetAt - Date.now()) : Math.min(900000, 60000 * Math.pow(2, g2.fails - 1)));
+      saveGate(g2);
+      if (!(e && e.fatal)) { clearTimeout(syncTimer); syncTimer = setTimeout(function () { autoSync(); }, g2.until - Date.now() + 50); }
     }).then(function () { syncing = false; updateChip(); if (again) { again = false; scheduleSync(); } });
   }
-  window.addEventListener('online', function () { if (sync.on) doSync(); });
+  window.addEventListener('online', function () { if (sync.on) autoSync(); });
 
   /* ---------------------------------------------------------------- charts */
   var builders = {};
@@ -1801,7 +1830,7 @@
   /* ---------------------------------------------------------------- events */
   function goTab(t) { if (t === 'trends' || t === 'insights') t = 'progress'; ui.tab = t; ui.showAll = false; ui.showAllBody = false; ui.lshow = 20; render(); window.scrollTo(0, 0); var c = $('#content'); if (c) c.scrollTop = 0; }
   document.addEventListener('click', function (e) {
-    var tb = e.target.closest('[data-toast]'); if (tb) { var fn = toastFn; $('#toast').classList.remove('show'); toastFn = null; if (fn) fn(); return; }
+    var tb = e.target.closest('[data-toast]'); if (tb) { var fn = toastFn; $('#toast').classList.remove('show'); toastFn = null; if (fn) fn(); if (updateReady && !$('#toast').classList.contains('show')) showUpdate(); return; }
     var tp = e.target.closest('[data-theme-pick]'); if (tp) { var pk = tp.dataset.themePick; applyTheme(pk); render(); var again2 = $('.daynight [data-theme-pick="' + pk + '"]') || $('.theme-opt[data-theme-pick="' + pk + '"]'); if (again2) again2.focus({ preventScroll: true }); return; }
     var t = e.target.closest('[data-action],[data-tab],[data-range]'); if (!t) return;
     if (t.dataset.tab) { goTab(t.dataset.tab); return; }
@@ -1912,7 +1941,7 @@
     var tag = (e.target.tagName || '').toLowerCase();
     if ((e.key === 'l' || e.key === 'L') && !e.metaKey && !e.ctrlKey && !e.altKey && tag !== 'input' && tag !== 'select' && tag !== 'textarea' && !$('#scrim')) { e.preventDefault(); openLog(); }
   });
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { pull(); pullLogs(); analyze(); render(); doSync(); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(syncTimer); return; } pull(); pullLogs(); analyze(); render(); autoSync(); });
   window.addEventListener('storage', function (e) {
     if (e.key === LKEY) { if (pullLogs() && ui.tab === 'logs' && !$('#scrim')) render(); return; }
     if (e.key !== KEY || !pull()) return;
@@ -1938,12 +1967,12 @@
     };
     if (window.ResizeObserver) new ResizeObserver(onSize).observe(c); else window.addEventListener('resize', onSize);
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !DEMO) {
-      var hadSW = !!navigator.serviceWorker.controller, reloaded = false;
-      // when a new version takes over, reload once so you are never stuck on old files
-      navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+      var hadSW = !!navigator.serviceWorker.controller;
+      // a new version took over: offer a reload, never do it automatically
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !updateReady) showUpdate(); });
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { r.update(); }).catch(function () { /* offline cache is optional */ });
     }
-    doSync();
+    autoSync();
     var dayNow = S.localToday();
     setInterval(function () { var d2 = S.localToday(); if (d2 !== dayNow) { dayNow = d2; analyze(); render(); } }, 60000);
   }
